@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tandem — Native audio workstation</title>
   <meta name="description" content="Tandem is a native audio workstation for arranging, recording, mixing and modulating music. Explore features, screenshots, release notes and downloads.">
-  <meta name="theme-color" content="#070a0d">
+  <meta name="theme-color" content="#f6f5f1">
   <link rel="icon" type="image/svg+xml" href="assets/img/tandem-mark.svg">
   <link rel="stylesheet" href="assets/css/style.css">
   <script src="assets/js/site.js" defer></script>
 </head>
-<body class="page-home">
+<body>
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header">
@@ -35,58 +35,44 @@
 
   <main id="main">
     <section class="hero">
-      <div class="wrap hero-grid">
-        <div class="hero-copy">
-          <p class="eyebrow">Native audio workstation · C++17 / JUCE</p>
-          <h1>Make the whole track <span class="grad">move.</span></h1>
-          <p class="lead">Tandem is a native audio workstation for arranging clips, recording audio, editing piano rolls, mixing tracks and shaping sound with a modular modulation rack — in one focused desktop app.</p>
-          <div class="hero-actions">
-            <a class="btn btn-primary" href="downloads.html">Download Tandem <span aria-hidden="true">→</span></a>
-            <a class="btn btn-ghost" href="#gallery">See it in action</a>
-            <a class="btn btn-ghost" href="#releases">Release notes</a>
+      <div class="wrap">
+        <p class="eyebrow">Native audio workstation · C++17 / JUCE</p>
+        <div class="hero-top">
+          <h1>Make the whole track move.</h1>
+          <div class="hero-side">
+            <p class="lead">Tandem is a native audio workstation for arranging clips, recording audio, editing piano rolls, mixing tracks and shaping sound with a modular modulation rack — in one focused desktop app.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="downloads.html">Download Tandem <span aria-hidden="true">→</span></a>
+              <a class="btn btn-ghost" href="#gallery">View screenshots</a>
+            </div>
           </div>
-          <dl class="hero-stats">
-            <div>
-              <dt>3</dt>
-              <dd>desktop platforms</dd>
-            </div>
-            <div>
-              <dt>16</dt>
-              <dd>tracks per session</dd>
-            </div>
-            <div>
-              <dt>5</dt>
-              <dd>modulation devices</dd>
-            </div>
-            <div>
-              <dt>VST3 / AU</dt>
-              <dd>plug-in support</dd>
-            </div>
-          </dl>
         </div>
-        <div class="hero-visual">
-          <div class="shot-frame hero-frame">
-            <div class="shot-bar">
-              <span class="shot-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="shot-title">Night Transit — arrangement, inspector and mixer</span>
-            </div>
+        <dl class="hero-stats">
+          <div>
+            <dt>3</dt>
+            <dd>desktop platforms</dd>
+          </div>
+          <div>
+            <dt>16</dt>
+            <dd>tracks per session</dd>
+          </div>
+          <div>
+            <dt>5</dt>
+            <dd>modulation devices</dd>
+          </div>
+          <div>
+            <dt>VST3 / AU</dt>
+            <dd>plug-in support</dd>
+          </div>
+        </dl>
+        <div class="hero-shot">
+          <div class="shot-frame">
             <img src="assets/img/arrangement-mixer.png" alt="Tandem showing an arrangement timeline with audio and MIDI clips, channel strips in the mixer and track inspector." width="1440" height="900">
           </div>
+          <p class="shot-caption">Night Transit — arrangement, inspector and mixer</p>
         </div>
       </div>
     </section>
-
-    <div class="tag-strip" aria-label="Feature highlights">
-      <div class="wrap">
-        <span>Arrangement</span>
-        <span>Audio recording</span>
-        <span>Piano roll</span>
-        <span>Automation</span>
-        <span>Modulation rack</span>
-        <span>VST3 &amp; AU</span>
-        <span>WAV export</span>
-      </div>
-    </div>
 
     <section class="section" id="features">
       <div class="wrap">
@@ -99,89 +85,62 @@
         <div class="feature-grid">
           <article class="feature-card">
             <span class="card-no">01</span>
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 9v11M15 9v11"/></svg>
-            </span>
             <h3>Arrangement &amp; clips</h3>
             <p>Build songs on a 16-track timeline. Draw clips, drag in audio, resize and move them, set fades and gain, add markers and loop a section with snap-to-grid precision.</p>
           </article>
 
           <article class="feature-card">
             <span class="card-no">02</span>
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>
-            </span>
             <h3>Transport &amp; recording</h3>
             <p>Play, stop, rewind, loop and record from the transport bar. Arm a track to capture audio takes, and keep time with the built-in metronome and click level.</p>
           </article>
 
           <article class="feature-card">
             <span class="card-no">03</span>
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg>
-            </span>
             <h3>Mixer console</h3>
             <p>Channel strips with volume, pan, mute, solo and record arm. Shape the mix with insert effects, sends, a master fader and peak meters.</p>
           </article>
 
           <article class="feature-card">
             <span class="card-no">04</span>
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h5M8 16h7"/></svg>
-            </span>
             <h3>Inspector</h3>
             <p>Select any track or clip to edit gain, fades, instrument, volume, pan and channel-strip controls from one side panel.</p>
           </article>
 
           <article class="feature-card">
             <span class="card-no">05</span>
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 5v14M12 5v14M16 5v14M4 9h16M4 13h16M4 17h16"/></svg>
-            </span>
             <h3>Piano roll</h3>
             <p>Double-click a MIDI clip to open the piano roll. Add, move and resize notes on a snap grid, and shape the performance with note velocity.</p>
           </article>
 
           <article class="feature-card">
             <span class="card-no">06</span>
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M3 16c3-7 5-7 7-2s4 5 6 0 3-5 5-2"/><circle cx="7" cy="12" r="1.5"/><circle cx="16" cy="13" r="1.5"/></svg>
-            </span>
             <h3>Automation lanes</h3>
             <p>Draw volume and pan curves with draggable points. Shape the arrangement over time with snap-to-grid precision.</p>
           </article>
 
           <article class="feature-card">
             <span class="card-no">07</span>
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M4 14c2.5-5 5-5 7.5 0s5 5 7.5 0"/><path d="M4 7h5M15 17h5"/><circle cx="9" cy="17" r="1.5"/><circle cx="15" cy="7" r="1.5"/></svg>
-            </span>
             <h3>Modulation rack &amp; packs</h3>
             <p>Route LFO, Envelope, Random, Step and Macro devices to volume, pan, low-pass or drive. Start fast with built-in packs or install <code>.tandemmod</code> files.</p>
           </article>
 
           <article class="feature-card">
             <span class="card-no">08</span>
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M9 3v6M15 3v6M7 9h10v3a5 5 0 0 1-10 0zM12 17v4M8 21h8"/></svg>
-            </span>
             <h3>Plug-in host</h3>
             <p>Scan VST3 plug-ins on all three platforms and Audio Units on macOS. Load them on a track, open the plug-in editor and keep them in the session.</p>
           </article>
 
           <article class="feature-card">
             <span class="card-no">09</span>
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M4 17v3h16v-3"/></svg>
-            </span>
             <h3>Session, export &amp; settings</h3>
             <p>Save <code>.tandemproj</code> sessions, undo and redo edits, import audio and export a 44.1 kHz / 24-bit WAV. Tune audio devices, MIDI inputs and the metronome.</p>
           </article>
         </div>
 
-        <div class="box-list">
+        <div class="spec-block">
           <h3>Also in the box</h3>
-          <ul class="pill-list">
+          <ul class="spec-list">
             <li>Audio clip import</li>
             <li>Clip gain &amp; fades</li>
             <li>Markers at the playhead</li>
@@ -219,7 +178,6 @@
           <a class="gallery-item" href="assets/img/arrangement-mixer.png" data-lightbox data-caption="Arrangement, inspector and mixer — the Night Transit demo session with clips, markers and channel strips.">
             <figure class="gallery-image">
               <img src="assets/img/arrangement-mixer.png" alt="Arrangement timeline, inspector and mixer in Tandem." loading="lazy" width="1440" height="900">
-              <span class="gallery-zoom">View</span>
             </figure>
             <figcaption>
               <strong>Arrangement, inspector &amp; mixer</strong>
@@ -230,7 +188,6 @@
           <a class="gallery-item" href="assets/img/piano-roll.png" data-lightbox data-caption="Piano roll — add, move and resize notes on a snap grid, with velocity editing.">
             <figure class="gallery-image">
               <img src="assets/img/piano-roll.png" alt="Tandem piano roll editor showing MIDI notes on a grid with a velocity lane." loading="lazy" width="1440" height="900">
-              <span class="gallery-zoom">View</span>
             </figure>
             <figcaption>
               <strong>Piano roll</strong>
@@ -241,7 +198,6 @@
           <a class="gallery-item" href="assets/img/automation.png" data-lightbox data-caption="Automation lanes — draw and drag volume and pan points over the timeline.">
             <figure class="gallery-image">
               <img src="assets/img/automation.png" alt="Tandem automation lanes showing volume and pan points over the arrangement." loading="lazy" width="1440" height="900">
-              <span class="gallery-zoom">View</span>
             </figure>
             <figcaption>
               <strong>Automation lanes</strong>
@@ -252,7 +208,6 @@
           <a class="gallery-item" href="assets/img/inspector.png" data-lightbox data-caption="Inspector and channel strip — gain, fades, instrument, pan, EQ, drive, compressor and sends.">
             <figure class="gallery-image">
               <img src="assets/img/inspector.png" alt="Tandem inspector and channel strip with effects and sends." loading="lazy" width="1440" height="900">
-              <span class="gallery-zoom">View</span>
             </figure>
             <figcaption>
               <strong>Inspector &amp; channel strip</strong>
@@ -263,7 +218,6 @@
           <a class="gallery-item" href="assets/img/modulations-rack.png" data-lightbox data-caption="Modulation rack — LFO and step devices routed to volume and low-pass filter.">
             <figure class="gallery-image">
               <img src="assets/img/modulations-rack.png" alt="Tandem modulation rack with a Slow LFO and Filter Steps device." loading="lazy" width="1440" height="900">
-              <span class="gallery-zoom">View</span>
             </figure>
             <figcaption>
               <strong>Modulation rack</strong>
@@ -274,7 +228,6 @@
           <a class="gallery-item" href="assets/img/modulations-packs.png" data-lightbox data-caption="Modulation packs — five built-in starting points plus user .tandemmod packs.">
             <figure class="gallery-image">
               <img src="assets/img/modulations-packs.png" alt="Modulation pack browser in Tandem showing five built-in packs." loading="lazy" width="1440" height="900">
-              <span class="gallery-zoom">View</span>
             </figure>
             <figcaption>
               <strong>Modulation packs</strong>
@@ -285,7 +238,6 @@
           <a class="gallery-item" href="assets/img/session-settings.png" data-lightbox data-caption="Session settings — arrangement length, snap grid, metronome and audio device summary.">
             <figure class="gallery-image">
               <img src="assets/img/session-settings.png" alt="Tandem session settings showing project, metronome and audio device options." loading="lazy" width="1440" height="900">
-              <span class="gallery-zoom">View</span>
             </figure>
             <figcaption>
               <strong>Session settings</strong>
@@ -296,7 +248,6 @@
           <a class="gallery-item" href="assets/img/preferences.png" data-lightbox data-caption="Preferences — pick audio input and output devices and see active MIDI inputs.">
             <figure class="gallery-image">
               <img src="assets/img/preferences.png" alt="Tandem preferences window with audio device and MIDI input settings." loading="lazy" width="860" height="600">
-              <span class="gallery-zoom">View</span>
             </figure>
             <figcaption>
               <strong>Audio &amp; MIDI preferences</strong>
@@ -320,17 +271,13 @@
             <li><strong>Five built-in packs:</strong> Slow Pulse, Wide Drift, Pump Envelope, Step Filter and Macro Drive.</li>
             <li><strong>Pack browser:</strong> install your own <code>.tandemmod</code> packs from the Modulations panel.</li>
           </ul>
-          <div class="hero-actions" style="margin-bottom: 0;">
-            <a class="btn btn-ghost" href="#gallery">View modulation screenshots</a>
-            <a class="btn btn-ghost" href="downloads.html">Download Tandem</a>
-          </div>
+          <p class="section-link"><a class="text-link" href="#gallery">See the modulation screenshots <span aria-hidden="true">→</span></a></p>
         </div>
-        <div class="shot-frame">
-          <div class="shot-bar">
-            <span class="shot-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="shot-title">Modulation editor — Slow LFO and Filter Steps</span>
+        <div class="spotlight-shot">
+          <div class="shot-frame">
+            <img src="assets/img/modulations-wide.png" alt="Tandem modulation editor with a Slow LFO and Filter Steps modulating track parameters." loading="lazy" width="1080" height="660">
           </div>
-          <img src="assets/img/modulations-wide.png" alt="Tandem modulation editor with a Slow LFO and Filter Steps modulating track parameters." loading="lazy" width="1080" height="660">
+          <p class="shot-caption">Modulation editor — Slow LFO and Filter Steps</p>
         </div>
       </div>
     </section>
