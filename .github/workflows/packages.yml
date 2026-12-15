@@ -327,7 +327,7 @@ jobs:
           # Use the previous published release for the compare link in the notes.
           previous_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
             --jq '.[] | select(.draft == false) | .tag_name' | grep -vxF "$TAG" | head -n 1 || true)"
-          notes_args=(-f "tag=$TAG")
+          notes_args=(-f "tag_name=$TAG")
           if [ -n "$previous_tag" ]; then
             notes_args+=(-f "previous_tag_name=$previous_tag")
           fi
