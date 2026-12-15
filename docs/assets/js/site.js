@@ -171,6 +171,16 @@
       });
     }
 
+    var ticker = $('.ticker');
+    var tickerToggle = $('[data-ticker-toggle]');
+    if (ticker && tickerToggle) {
+      tickerToggle.addEventListener('click', function () {
+        var paused = ticker.classList.toggle('is-paused');
+        tickerToggle.setAttribute('aria-pressed', paused ? 'true' : 'false');
+        tickerToggle.setAttribute('aria-label', paused ? 'Play highlights ticker' : 'Pause highlights ticker');
+      });
+    }
+
     var lightbox = $('#lightbox');
     if (lightbox && typeof lightbox.showModal === 'function') {
       var lightboxImage = $('img', lightbox);
