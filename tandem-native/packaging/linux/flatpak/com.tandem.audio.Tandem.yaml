@@ -18,16 +18,16 @@ modules:
   - name: tandem
     buildsystem: simple
     build-commands:
-      - install -Dm755 files/Tandem /app/bin/Tandem
-      - install -Dm755 files/tandem-wrapper /app/bin/tandem
+      - install -Dm755 Tandem /app/bin/Tandem
+      - install -Dm755 tandem-wrapper /app/bin/tandem
       - mkdir -p /app/lib
-      - if [ -d files/lib ]; then cp -L files/lib/*.so* /app/lib/; fi
-      - install -Dm644 files/com.tandem.audio.Tandem.desktop /app/share/applications/com.tandem.audio.Tandem.desktop
-      - install -Dm644 files/com.tandem.audio.Tandem.metainfo.xml /app/share/metainfo/com.tandem.audio.Tandem.metainfo.xml
-      - install -Dm644 files/com.tandem.audio.Tandem.xml /app/share/mime/packages/com.tandem.audio.Tandem.xml
-      - install -Dm644 files/tandem.svg /app/share/icons/hicolor/scalable/apps/com.tandem.audio.Tandem.svg
-      - install -Dm644 files/tandem-256.png /app/share/icons/hicolor/256x256/apps/com.tandem.audio.Tandem.png
-      - install -Dm644 files/tandem-512.png /app/share/icons/hicolor/512x512/apps/com.tandem.audio.Tandem.png
+      - if [ -d lib ]; then cp -L lib/*.so* /app/lib/; fi
+      - install -Dm644 com.tandem.audio.Tandem.desktop /app/share/applications/com.tandem.audio.Tandem.desktop
+      - install -Dm644 com.tandem.audio.Tandem.metainfo.xml /app/share/metainfo/com.tandem.audio.Tandem.metainfo.xml
+      - install -Dm644 com.tandem.audio.Tandem.xml /app/share/mime/packages/com.tandem.audio.Tandem.xml
+      - install -Dm644 tandem.svg /app/share/icons/hicolor/scalable/apps/com.tandem.audio.Tandem.svg
+      - install -Dm644 tandem-256.png /app/share/icons/hicolor/256x256/apps/com.tandem.audio.Tandem.png
+      - install -Dm644 tandem-512.png /app/share/icons/hicolor/512x512/apps/com.tandem.audio.Tandem.png
     sources:
       - type: dir
         path: files

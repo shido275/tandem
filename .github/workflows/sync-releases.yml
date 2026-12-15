@@ -1,0 +1,38 @@
+name: Sync release notes
+
+on:
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Update landing page release data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 .github/scripts/sync-release-notes.py
+
+      - name: Commit release notes
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- docs/data/releases.json; then
+            echo "Landing page release notes are already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/releases.json
+          git commit -m "Update landing page release notes"
+          git push origin HEAD:main
+          echo "Committed landing page release notes."

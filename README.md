@@ -190,8 +190,30 @@ The workflow then:
   - `Tandem-609dfc4-Linux.deb`
   - `Tandem-609dfc4-Linux.AppImage`
 - Creates the tag at the built commit and publishes the release. If the release already exists for that commit, it replaces the release files.
+- Generates the release notes, publishes them with the GitHub release, then copies the release list into `docs/data/releases.json` for the landing page.
 
 If the codephrase is missing or wrong, the workflow skips the build and publishes nothing. If the release job cannot create the tag, check that the repository workflow permissions allow read and write access under Settings > Actions > General > Workflow permissions.
+
+## Landing page and release notes
+
+The static landing page lives in `docs/` and is ready to host with GitHub Pages:
+
+- `docs/index.html` shows the DAW features, screenshots and the latest release notes.
+- `docs/downloads.html` lists downloads for Windows, macOS and Linux with install notes.
+- `docs/data/releases.json` stores the published releases and release assets for both pages.
+
+To publish the site, open Settings > Pages, set the source to **Deploy from a branch**, choose branch `main` and folder `/docs`, then save. The site URL is `https://shido275.github.io/tandem/`. A private repository needs a GitHub plan that supports Pages for private repositories; otherwise make the repository public first.
+
+Release notes stay in sync in two ways:
+
+- The release job in `.github/workflows/packages.yml` creates or updates the GitHub release with generated notes, runs `.github/scripts/sync-release-notes.py`, and commits the updated `docs/data/releases.json` to `main`.
+- `.github/workflows/sync-releases.yml` runs when a release is published, edited or deleted on GitHub, and can also be run by hand. It runs the same sync script and commits `docs/data/releases.json`.
+
+The landing page and downloads page read `docs/data/releases.json`. To preview the site locally, run this from the repository root and open `http://localhost:8000/`:
+
+```sh
+python3 -m http.server 8000 --directory docs
+```
 
 ## Install packages
 

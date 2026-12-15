@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Downloads — Tandem</title>
+  <meta name="description" content="Download Tandem for Windows, macOS and Linux. Installers, AppImage, deb, rpm, Arch, Snap, Flatpak and archives from the latest GitHub release.">
+  <meta name="theme-color" content="#070a0d">
+  <link rel="icon" type="image/svg+xml" href="assets/img/tandem-mark.svg">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script src="assets/js/site.js" defer></script>
+</head>
+<body class="page-downloads">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav-wrap">
+      <a class="brand" href="index.html" aria-label="Tandem home">
+        <img class="brand-mark" src="assets/img/tandem-mark.svg" alt="" width="36" height="36">
+        <span class="brand-text"><span class="brand-name">TANDEM<span class="brand-dot">.</span></span><small>Native audio workstation</small></span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span></span><span></span><span></span><span class="sr-only">Toggle menu</span>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Main navigation">
+        <a href="index.html#features">Features</a>
+        <a href="index.html#gallery">Screenshots</a>
+        <a href="index.html#releases">Release notes</a>
+        <a href="downloads.html" aria-current="page">Downloads</a>
+        <a class="nav-github" href="https://github.com/shido275/tandem" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+        <a class="btn btn-primary btn-sm nav-cta" href="#platforms">Download Tandem</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="wrap">
+        <p class="eyebrow">Downloads</p>
+        <h1>Take Tandem to your studio.</h1>
+        <p class="lead">Installers and packages come from the latest GitHub release. Pick your platform, or grab any file from the full list below.</p>
+        <div id="latest-release-banner" class="latest-banner" aria-live="polite">
+          <div class="loading-card">Checking the latest release…</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="platforms" style="padding-top: 48px;">
+      <div class="wrap">
+        <div class="download-grid">
+          <article class="download-card">
+            <div class="download-head">
+              <span class="platform-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M3 5.5l7-1.5v7H3zM10 4h4v7h-4zM3 11h7v7l-7-1zM10 11h4v8.5l-4-1zM15 3.8l6-1.3v8.5h-6zM15 11h6v10.5l-6-1.3z"/></svg>
+              </span>
+              <div>
+                <h2>Windows</h2>
+                <p>Windows 10 or newer · 64-bit</p>
+              </div>
+            </div>
+            <p class="download-copy">The installer adds Start Menu and desktop shortcuts plus an uninstaller. Use the portable ZIP to run Tandem without installing. ASIO devices work with an ASIO driver installed.</p>
+            <div class="download-actions">
+              <a class="btn btn-primary download-btn" data-asset="windows-exe" aria-disabled="true" tabindex="-1">Windows installer <span class="btn-sub">.exe</span></a>
+              <a class="btn btn-ghost download-btn" data-asset="windows-zip" aria-disabled="true" tabindex="-1">Portable ZIP <span class="btn-sub">.zip</span></a>
+            </div>
+            <p class="download-note" data-platform-summary="windows">Available with the next release.</p>
+          </article>
+
+          <article class="download-card">
+            <div class="download-head">
+              <span class="platform-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h4"/><path d="M2 20h20"/></svg>
+              </span>
+              <div>
+                <h2>macOS</h2>
+                <p>Universal · Apple silicon &amp; Intel</p>
+              </div>
+            </div>
+            <p class="download-copy">The disk image contains Tandem.app. Drag it to Applications. Builds are unsigned, so use right-click &gt; Open the first time if Gatekeeper asks.</p>
+            <div class="download-actions">
+              <a class="btn btn-primary download-btn" data-asset="macos-dmg" aria-disabled="true" tabindex="-1">macOS disk image <span class="btn-sub">.dmg</span></a>
+            </div>
+            <p class="download-note" data-platform-summary="macos">Available with the next release.</p>
+          </article>
+
+          <article class="download-card download-card--wide">
+            <div class="download-head">
+              <span class="platform-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 8l2 2-2 2M12 12h5"/></svg>
+              </span>
+              <div>
+                <h2>Linux</h2>
+                <p>x86_64 · AppImage, deb, rpm, Arch, Snap, Flatpak &amp; archives</p>
+              </div>
+            </div>
+            <p class="download-copy">Use the AppImage for a single portable file, or pick your distribution’s package. Flatpak bundles the runtime libraries so Tandem runs on most modern distributions. Command-line install steps are below.</p>
+            <div class="linux-actions">
+              <a class="btn btn-primary download-btn" data-asset="linux-appimage" aria-disabled="true" tabindex="-1">AppImage <span class="btn-sub">x86_64</span></a>
+              <a class="btn btn-ghost download-btn" data-asset="linux-deb" aria-disabled="true" tabindex="-1">Debian / Ubuntu <span class="btn-sub">.deb</span></a>
+              <a class="btn btn-ghost download-btn" data-asset="linux-rpm" aria-disabled="true" tabindex="-1">Fedora / RHEL <span class="btn-sub">.rpm</span></a>
+              <a class="btn btn-ghost download-btn" data-asset="linux-arch" aria-disabled="true" tabindex="-1">Arch Linux <span class="btn-sub">.pkg.tar.zst</span></a>
+              <a class="btn btn-ghost download-btn" data-asset="linux-snap" aria-disabled="true" tabindex="-1">Snap <span class="btn-sub">.snap</span></a>
+              <a class="btn btn-ghost download-btn" data-asset="linux-flatpak" aria-disabled="true" tabindex="-1">Flatpak <span class="btn-sub">.flatpak</span></a>
+            </div>
+            <div class="archive-links">
+              <span>Other archive formats:</span>
+              <a data-asset="linux-targz" aria-disabled="true" tabindex="-1">.tar.gz</a>
+              <a data-asset="linux-tarxz" aria-disabled="true" tabindex="-1">.tar.xz</a>
+              <a data-asset="linux-tarbz2" aria-disabled="true" tabindex="-1">.tar.bz2</a>
+              <a data-asset="linux-zip" aria-disabled="true" tabindex="-1">.zip</a>
+            </div>
+            <p class="download-note" data-platform-summary="linux">Available with the next release.</p>
+          </article>
+        </div>
+        <p class="download-footnote">Buttons link directly to files attached to the latest release. If a format is not in a release, it is dimmed and not clickable.</p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="files">
+      <div class="wrap">
+        <div class="section-head split-head">
+          <div>
+            <p class="eyebrow">Latest release</p>
+            <h2>All files</h2>
+            <p>Every asset in the latest release, with file size and a direct download link.</p>
+          </div>
+          <a class="btn btn-ghost btn-sm" id="github-release-link" href="https://github.com/shido275/tandem/releases/latest" target="_blank" rel="noopener">Open release on GitHub ↗</a>
+        </div>
+        <div id="asset-list" class="asset-list" aria-live="polite">
+          <div class="loading-card" style="border: 0; border-radius: 0;">Loading files…</div>
+        </div>
+        <noscript>
+          <div class="empty-state">
+            <h3>JavaScript is needed for the file list</h3>
+            <p>All release assets are available on the GitHub releases page.</p>
+            <a class="btn btn-ghost btn-sm" href="https://github.com/shido275/tandem/releases/latest" target="_blank" rel="noopener">Open latest release ↗</a>
+          </div>
+        </noscript>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Install</p>
+          <h2>Quick install notes</h2>
+          <p>Replace <code>&lt;commit&gt;</code> with the short commit hash in the downloaded file name. The commands below use the names of the release assets.</p>
+        </div>
+
+        <div class="install-grid">
+          <details class="install-card" open>
+            <summary>Windows installer &amp; portable ZIP <span>.exe / .zip</span></summary>
+            <div class="install-body">
+              <p>Run the installer and follow the steps. For the portable ZIP, extract it and run <code>Tandem.exe</code>. Tandem requires the Microsoft Visual C++ runtime; the installer includes it when needed.</p>
+              <pre><code>Tandem-<span data-release-commit>&lt;commit&gt;</span>-Windows.exe</code></pre>
+              <p>To use an ASIO audio interface, install its ASIO driver before you select it in Preferences.</p>
+            </div>
+          </details>
+
+          <details class="install-card">
+            <summary>macOS disk image <span>.dmg</span></summary>
+            <div class="install-body">
+              <p>Open the DMG, drag <code>Tandem.app</code> to Applications, then launch it. If macOS blocks an unsigned build, right-click the app and choose Open.</p>
+              <pre><code>Tandem-<span data-release-commit>&lt;commit&gt;</span>-macOS.dmg</code></pre>
+              <p>Audio Units and VST3 plug-ins are supported on macOS.</p>
+            </div>
+          </details>
+
+          <details class="install-card">
+            <summary>Debian / Ubuntu <span>.deb</span></summary>
+            <div class="install-body">
+              <p>Install the package and any missing libraries with apt:</p>
+              <pre><code>sudo apt install ./Tandem-<span data-release-commit>&lt;commit&gt;</span>-Linux.deb</code></pre>
+              <p>Then start Tandem from your application menu, or run <code>tandem</code>.</p>
+            </div>
+          </details>
+
+          <details class="install-card">
+            <summary>Fedora / RHEL <span>.rpm</span></summary>
+            <div class="install-body">
+              <p>Install the package with dnf:</p>
+              <pre><code>sudo dnf install ./Tandem-<span data-release-commit>&lt;commit&gt;</span>-Linux.rpm</code></pre>
+              <p>Then start Tandem from your application menu, or run <code>tandem</code>.</p>
+            </div>
+          </details>
+
+          <details class="install-card">
+            <summary>Arch Linux <span>.pkg.tar.zst</span></summary>
+            <div class="install-body">
+              <p>Install the package with pacman:</p>
+              <pre><code>sudo pacman -U ./Tandem-<span data-release-commit>&lt;commit&gt;</span>-Linux.pkg.tar.zst</code></pre>
+              <p>Then start Tandem from your application menu, or run <code>tandem</code>.</p>
+            </div>
+          </details>
+
+          <details class="install-card">
+            <summary>AppImage <span>.AppImage</span></summary>
+            <div class="install-body">
+              <p>Make the file executable and run it:</p>
+              <pre><code>chmod +x Tandem-<span data-release-commit>&lt;commit&gt;</span>-Linux.AppImage
+./Tandem-<span data-release-commit>&lt;commit&gt;</span>-Linux.AppImage</code></pre>
+              <p>No installation step is needed.</p>
+            </div>
+          </details>
+
+          <details class="install-card">
+            <summary>Snap <span>.snap</span></summary>
+            <div class="install-body">
+              <p>Install the local Snap package, then run it:</p>
+              <pre><code>sudo snap install --dangerous ./Tandem-<span data-release-commit>&lt;commit&gt;</span>-Linux.snap
+snap run tandem</code></pre>
+              <p>The Snap is useful on distributions with Snap support enabled.</p>
+            </div>
+          </details>
+
+          <details class="install-card">
+            <summary>Flatpak <span>.flatpak</span></summary>
+            <div class="install-body">
+              <p>Install the single-file bundle for your user, then run it:</p>
+              <pre><code>flatpak install --user ./Tandem-<span data-release-commit>&lt;commit&gt;</span>-Linux.flatpak
+flatpak run com.tandem.audio.Tandem</code></pre>
+              <p>The Flatpak bundle includes its runtime libraries and needs no extra setup.</p>
+            </div>
+          </details>
+        </div>
+
+        <div class="box-list" style="margin-top: 24px;">
+          <h3>Prefer to build it yourself?</h3>
+          <p style="margin-bottom: 16px; color: var(--muted); font-size: 0.9rem;">Tandem builds from source with CMake and C++17 on Linux, Windows and macOS. The README lists the dependencies for each platform.</p>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/shido275/tandem#build-from-source" target="_blank" rel="noopener">Build from source on GitHub ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band" style="padding-top: 0;">
+      <div class="wrap">
+        <div class="cta-card">
+          <div>
+            <h2>See what changed.</h2>
+            <p>Read the generated release notes for every Tandem build.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-primary" href="index.html#releases">Release notes <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href="index.html#features">Explore features</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="index.html" aria-label="Tandem home">
+          <img class="brand-mark" src="assets/img/tandem-mark.svg" alt="" width="36" height="36">
+          <span class="brand-text"><span class="brand-name">TANDEM<span class="brand-dot">.</span></span><small>Native audio workstation</small></span>
+        </a>
+        <p>A native audio workstation for arrangement, recording, mixing and modulation. Built in C++17 with JUCE.</p>
+      </div>
+      <div>
+        <h3>Explore</h3>
+        <ul>
+          <li><a href="index.html#features">Features</a></li>
+          <li><a href="index.html#gallery">Screenshots</a></li>
+          <li><a href="index.html#releases">Release notes</a></li>
+          <li><a href="downloads.html">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Project</h3>
+        <ul>
+          <li><a href="https://github.com/shido275/tandem" target="_blank" rel="noopener">Source on GitHub ↗</a></li>
+          <li><a href="https://github.com/shido275/tandem/releases" target="_blank" rel="noopener">Releases ↗</a></li>
+          <li><a href="https://github.com/shido275/tandem/actions" target="_blank" rel="noopener">Actions ↗</a></li>
+          <li><a href="https://github.com/shido275/tandem/blob/main/LICENSE" target="_blank" rel="noopener">License ↗</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>This page</h3>
+        <ul>
+          <li><a href="#platforms">Platform downloads</a></li>
+          <li><a href="#files">All release files</a></li>
+          <li><a href="#install">Install notes</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="wrap footer-bottom">
+      <p>© 2026 Tandem Audio. Tandem is proprietary software.</p>
+      <p>Download links update from GitHub Actions.</p>
+    </div>
+  </footer>
+</body>
+</html>

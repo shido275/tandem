@@ -163,7 +163,7 @@ jobs:
   windows:
     needs: prepare
     if: needs.prepare.outputs.should_build == 'true'
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
 
@@ -194,7 +194,7 @@ jobs:
   macos:
     needs: prepare
     if: needs.prepare.outputs.should_build == 'true'
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
@@ -224,6 +224,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v4
         with:
           name: tandem-linux
@@ -317,9 +322,44 @@ jobs:
         run: |
           set -euo pipefail
           title="Tandem ${TAG}"
+          notes_file="$RUNNER_TEMP/release-notes.md"
+
+          # Use the previous published release for the compare link in the notes.
+          previous_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            --jq '.[] | select(.draft == false) | .tag_name' | grep -vxF "$TAG" | head -n 1 || true)"
+          notes_args=(-f "tag=$TAG")
+          if [ -n "$previous_tag" ]; then
+            notes_args+=(-f "previous_tag_name=$previous_tag")
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${notes_args[@]}" --jq .body > "$notes_file"
+          echo "Release notes:"
+          cat "$notes_file"
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release/* --clobber
+            gh release edit "$TAG" --title "$title" --notes-file "$notes_file"
           else
-            gh release create "$TAG" release/* --target "$GITHUB_SHA" --title "$title" --generate-notes
+            gh release create "$TAG" release/* --target "$GITHUB_SHA" --title "$title" --notes-file "$notes_file"
           fi
           echo "Published release: $TAG"
+
+      - name: Sync release notes to landing page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 .github/scripts/sync-release-notes.py
+
+      - name: Commit landing page release notes
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- docs/data/releases.json; then
+            echo "Landing page release notes are already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/releases.json
+          git commit -m "Update landing page release notes for ${{ needs.prepare.outputs.tag }}"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "Committed landing page release notes."

@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tandem — Native audio workstation</title>
+  <meta name="description" content="Tandem is a native audio workstation for arranging, recording, mixing and modulating music. Explore features, screenshots, release notes and downloads.">
+  <meta name="theme-color" content="#070a0d">
+  <link rel="icon" type="image/svg+xml" href="assets/img/tandem-mark.svg">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script src="assets/js/site.js" defer></script>
+</head>
+<body class="page-home">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav-wrap">
+      <a class="brand" href="index.html" aria-label="Tandem home">
+        <img class="brand-mark" src="assets/img/tandem-mark.svg" alt="" width="36" height="36">
+        <span class="brand-text"><span class="brand-name">TANDEM<span class="brand-dot">.</span></span><small>Native audio workstation</small></span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span></span><span></span><span></span><span class="sr-only">Toggle menu</span>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#gallery">Screenshots</a>
+        <a href="#releases">Release notes</a>
+        <a href="downloads.html">Downloads</a>
+        <a class="nav-github" href="https://github.com/shido275/tandem" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+        <a class="btn btn-primary btn-sm nav-cta" href="downloads.html">Download Tandem</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Native audio workstation · C++17 / JUCE</p>
+          <h1>Make the whole track <span class="grad">move.</span></h1>
+          <p class="lead">Tandem is a native audio workstation for arranging clips, recording audio, editing piano rolls, mixing tracks and shaping sound with a modular modulation rack — in one focused desktop app.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="downloads.html">Download Tandem <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href="#gallery">See it in action</a>
+            <a class="btn btn-ghost" href="#releases">Release notes</a>
+          </div>
+          <dl class="hero-stats">
+            <div>
+              <dt>3</dt>
+              <dd>desktop platforms</dd>
+            </div>
+            <div>
+              <dt>16</dt>
+              <dd>tracks per session</dd>
+            </div>
+            <div>
+              <dt>5</dt>
+              <dd>modulation devices</dd>
+            </div>
+            <div>
+              <dt>VST3 / AU</dt>
+              <dd>plug-in support</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="hero-visual">
+          <div class="shot-frame hero-frame">
+            <div class="shot-bar">
+              <span class="shot-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="shot-title">Night Transit — arrangement, inspector and mixer</span>
+            </div>
+            <img src="assets/img/arrangement-mixer.png" alt="Tandem showing an arrangement timeline with audio and MIDI clips, channel strips in the mixer and track inspector." width="1440" height="900">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="tag-strip" aria-label="Feature highlights">
+      <div class="wrap">
+        <span>Arrangement</span>
+        <span>Audio recording</span>
+        <span>Piano roll</span>
+        <span>Automation</span>
+        <span>Modulation rack</span>
+        <span>VST3 &amp; AU</span>
+        <span>WAV export</span>
+      </div>
+    </div>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Inside Tandem</p>
+          <h2>Everything the session needs, in one native window.</h2>
+          <p>From the first clip to the final mix, Tandem keeps arrangement, editing, mixing and sound design in reach.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="card-no">01</span>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 9v11M15 9v11"/></svg>
+            </span>
+            <h3>Arrangement &amp; clips</h3>
+            <p>Build songs on a 16-track timeline. Draw clips, drag in audio, resize and move them, set fades and gain, add markers and loop a section with snap-to-grid precision.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="card-no">02</span>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg>
+            </span>
+            <h3>Transport &amp; recording</h3>
+            <p>Play, stop, rewind, loop and record from the transport bar. Arm a track to capture audio takes, and keep time with the built-in metronome and click level.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="card-no">03</span>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg>
+            </span>
+            <h3>Mixer console</h3>
+            <p>Channel strips with volume, pan, mute, solo and record arm. Shape the mix with insert effects, sends, a master fader and peak meters.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="card-no">04</span>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h5M8 16h7"/></svg>
+            </span>
+            <h3>Inspector</h3>
+            <p>Select any track or clip to edit gain, fades, instrument, volume, pan and channel-strip controls from one side panel.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="card-no">05</span>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 5v14M12 5v14M16 5v14M4 9h16M4 13h16M4 17h16"/></svg>
+            </span>
+            <h3>Piano roll</h3>
+            <p>Double-click a MIDI clip to open the piano roll. Add, move and resize notes on a snap grid, and shape the performance with note velocity.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="card-no">06</span>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M3 16c3-7 5-7 7-2s4 5 6 0 3-5 5-2"/><circle cx="7" cy="12" r="1.5"/><circle cx="16" cy="13" r="1.5"/></svg>
+            </span>
+            <h3>Automation lanes</h3>
+            <p>Draw volume and pan curves with draggable points. Shape the arrangement over time with snap-to-grid precision.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="card-no">07</span>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 14c2.5-5 5-5 7.5 0s5 5 7.5 0"/><path d="M4 7h5M15 17h5"/><circle cx="9" cy="17" r="1.5"/><circle cx="15" cy="7" r="1.5"/></svg>
+            </span>
+            <h3>Modulation rack &amp; packs</h3>
+            <p>Route LFO, Envelope, Random, Step and Macro devices to volume, pan, low-pass or drive. Start fast with built-in packs or install <code>.tandemmod</code> files.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="card-no">08</span>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M9 3v6M15 3v6M7 9h10v3a5 5 0 0 1-10 0zM12 17v4M8 21h8"/></svg>
+            </span>
+            <h3>Plug-in host</h3>
+            <p>Scan VST3 plug-ins on all three platforms and Audio Units on macOS. Load them on a track, open the plug-in editor and keep them in the session.</p>
+          </article>
+
+          <article class="feature-card">
+            <span class="card-no">09</span>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M4 17v3h16v-3"/></svg>
+            </span>
+            <h3>Session, export &amp; settings</h3>
+            <p>Save <code>.tandemproj</code> sessions, undo and redo edits, import audio and export a 44.1 kHz / 24-bit WAV. Tune audio devices, MIDI inputs and the metronome.</p>
+          </article>
+        </div>
+
+        <div class="box-list">
+          <h3>Also in the box</h3>
+          <ul class="pill-list">
+            <li>Audio clip import</li>
+            <li>Clip gain &amp; fades</li>
+            <li>Markers at the playhead</li>
+            <li>Loop region &amp; snap grid</li>
+            <li>Record-arm takes</li>
+            <li>Metronome &amp; click level</li>
+            <li>Mute, solo &amp; record arm</li>
+            <li>Master fader &amp; meter</li>
+            <li>3-band EQ</li>
+            <li>Low-pass filter</li>
+            <li>Drive / saturation</li>
+            <li>Compressor</li>
+            <li>Delay &amp; reverb sends</li>
+            <li>VST3 scanning &amp; editor</li>
+            <li>AU plug-ins on macOS</li>
+            <li>ASIO support on Windows</li>
+            <li>Undo / redo history</li>
+            <li>Demo session “Night Transit”</li>
+            <li>44.1 kHz / 24-bit WAV export</li>
+            <li><code>.tandemmod</code> pack install</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="gallery">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Screenshots</p>
+          <h2>A closer look at the studio.</h2>
+          <p>Every view below is part of the shipped app. Select any screenshot to enlarge it.</p>
+        </div>
+
+        <div class="gallery-grid">
+          <a class="gallery-item" href="assets/img/arrangement-mixer.png" data-lightbox data-caption="Arrangement, inspector and mixer — the Night Transit demo session with clips, markers and channel strips.">
+            <figure class="gallery-image">
+              <img src="assets/img/arrangement-mixer.png" alt="Arrangement timeline, inspector and mixer in Tandem." loading="lazy" width="1440" height="900">
+              <span class="gallery-zoom">View</span>
+            </figure>
+            <figcaption>
+              <strong>Arrangement, inspector &amp; mixer</strong>
+              <span>Clips, markers and tracks on the left; the selected track’s channel strip on the right.</span>
+            </figcaption>
+          </a>
+
+          <a class="gallery-item" href="assets/img/piano-roll.png" data-lightbox data-caption="Piano roll — add, move and resize notes on a snap grid, with velocity editing.">
+            <figure class="gallery-image">
+              <img src="assets/img/piano-roll.png" alt="Tandem piano roll editor showing MIDI notes on a grid with a velocity lane." loading="lazy" width="1440" height="900">
+              <span class="gallery-zoom">View</span>
+            </figure>
+            <figcaption>
+              <strong>Piano roll</strong>
+              <span>Edit notes, lengths and velocities for any MIDI clip in the session.</span>
+            </figcaption>
+          </a>
+
+          <a class="gallery-item" href="assets/img/automation.png" data-lightbox data-caption="Automation lanes — draw and drag volume and pan points over the timeline.">
+            <figure class="gallery-image">
+              <img src="assets/img/automation.png" alt="Tandem automation lanes showing volume and pan points over the arrangement." loading="lazy" width="1440" height="900">
+              <span class="gallery-zoom">View</span>
+            </figure>
+            <figcaption>
+              <strong>Automation lanes</strong>
+              <span>Draw volume and pan curves with draggable, snapped points.</span>
+            </figcaption>
+          </a>
+
+          <a class="gallery-item" href="assets/img/inspector.png" data-lightbox data-caption="Inspector and channel strip — gain, fades, instrument, pan, EQ, drive, compressor and sends.">
+            <figure class="gallery-image">
+              <img src="assets/img/inspector.png" alt="Tandem inspector and channel strip with effects and sends." loading="lazy" width="1440" height="900">
+              <span class="gallery-zoom">View</span>
+            </figure>
+            <figcaption>
+              <strong>Inspector &amp; channel strip</strong>
+              <span>Track and clip settings, EQ, drive, compressor and send levels in one place.</span>
+            </figcaption>
+          </a>
+
+          <a class="gallery-item" href="assets/img/modulations-rack.png" data-lightbox data-caption="Modulation rack — LFO and step devices routed to volume and low-pass filter.">
+            <figure class="gallery-image">
+              <img src="assets/img/modulations-rack.png" alt="Tandem modulation rack with a Slow LFO and Filter Steps device." loading="lazy" width="1440" height="900">
+              <span class="gallery-zoom">View</span>
+            </figure>
+            <figcaption>
+              <strong>Modulation rack</strong>
+              <span>LFO, Envelope, Random, Step and Macro devices with per-track routing.</span>
+            </figcaption>
+          </a>
+
+          <a class="gallery-item" href="assets/img/modulations-packs.png" data-lightbox data-caption="Modulation packs — five built-in starting points plus user .tandemmod packs.">
+            <figure class="gallery-image">
+              <img src="assets/img/modulations-packs.png" alt="Modulation pack browser in Tandem showing five built-in packs." loading="lazy" width="1440" height="900">
+              <span class="gallery-zoom">View</span>
+            </figure>
+            <figcaption>
+              <strong>Modulation packs</strong>
+              <span>Five built-in packs and a pack browser for installing <code>.tandemmod</code> files.</span>
+            </figcaption>
+          </a>
+
+          <a class="gallery-item" href="assets/img/session-settings.png" data-lightbox data-caption="Session settings — arrangement length, snap grid, metronome and audio device summary.">
+            <figure class="gallery-image">
+              <img src="assets/img/session-settings.png" alt="Tandem session settings showing project, metronome and audio device options." loading="lazy" width="1440" height="900">
+              <span class="gallery-zoom">View</span>
+            </figure>
+            <figcaption>
+              <strong>Session settings</strong>
+              <span>Arrangement length, snap grid, metronome and audio device summary.</span>
+            </figcaption>
+          </a>
+
+          <a class="gallery-item" href="assets/img/preferences.png" data-lightbox data-caption="Preferences — pick audio input and output devices and see active MIDI inputs.">
+            <figure class="gallery-image">
+              <img src="assets/img/preferences.png" alt="Tandem preferences window with audio device and MIDI input settings." loading="lazy" width="860" height="600">
+              <span class="gallery-zoom">View</span>
+            </figure>
+            <figcaption>
+              <strong>Audio &amp; MIDI preferences</strong>
+              <span>Choose audio devices, check driver info and see active MIDI inputs.</span>
+            </figcaption>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="modulations">
+      <div class="wrap spotlight">
+        <div>
+          <p class="eyebrow">Modulation</p>
+          <h2>Sound design without the menu maze.</h2>
+          <p class="lead">Tandem’s modulation rack puts movement on your tracks. Add a device, choose a destination and shape the amount — no external routing required.</p>
+          <ul class="spotlight-points">
+            <li><strong>Five device types:</strong> LFO, Envelope, Random, Step and Macro.</li>
+            <li><strong>Four destinations:</strong> Volume, Pan, Low-pass and Drive.</li>
+            <li><strong>A rack per track:</strong> add several devices and blend them with bypass and amount controls.</li>
+            <li><strong>Five built-in packs:</strong> Slow Pulse, Wide Drift, Pump Envelope, Step Filter and Macro Drive.</li>
+            <li><strong>Pack browser:</strong> install your own <code>.tandemmod</code> packs from the Modulations panel.</li>
+          </ul>
+          <div class="hero-actions" style="margin-bottom: 0;">
+            <a class="btn btn-ghost" href="#gallery">View modulation screenshots</a>
+            <a class="btn btn-ghost" href="downloads.html">Download Tandem</a>
+          </div>
+        </div>
+        <div class="shot-frame">
+          <div class="shot-bar">
+            <span class="shot-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="shot-title">Modulation editor — Slow LFO and Filter Steps</span>
+          </div>
+          <img src="assets/img/modulations-wide.png" alt="Tandem modulation editor with a Slow LFO and Filter Steps modulating track parameters." loading="lazy" width="1080" height="660">
+        </div>
+      </div>
+    </section>
+
+    <section class="section releases-section" id="releases">
+      <div class="wrap">
+        <div class="section-head split-head">
+          <div>
+            <p class="eyebrow">Release notes</p>
+            <h2>Every build, with its notes.</h2>
+            <p>When the release workflow publishes a build, the same generated notes go to GitHub Releases and to this section. Downloads on the downloads page update with it.</p>
+          </div>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/shido275/tandem/releases" target="_blank" rel="noopener">All releases on GitHub ↗</a>
+        </div>
+        <div id="release-notes" class="release-notes" aria-live="polite">
+          <div class="loading-card">Loading release notes…</div>
+        </div>
+        <noscript>
+          <div class="empty-state">
+            <h3>JavaScript is needed for release notes</h3>
+            <p>Release notes are published in <code>docs/data/releases.json</code>. You can also read them on GitHub.</p>
+            <a class="btn btn-ghost btn-sm" href="https://github.com/shido275/tandem/releases" target="_blank" rel="noopener">Releases on GitHub ↗</a>
+          </div>
+        </noscript>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="wrap">
+        <div class="cta-card">
+          <div>
+            <h2>Ready to make something?</h2>
+            <p>Get the latest Tandem build for Windows, macOS or Linux, or build it from source.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-primary" href="downloads.html">Go to downloads <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href="https://github.com/shido275/tandem#build-from-source" target="_blank" rel="noopener">Build from source ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="index.html" aria-label="Tandem home">
+          <img class="brand-mark" src="assets/img/tandem-mark.svg" alt="" width="36" height="36">
+          <span class="brand-text"><span class="brand-name">TANDEM<span class="brand-dot">.</span></span><small>Native audio workstation</small></span>
+        </a>
+        <p>A native audio workstation for arrangement, recording, mixing and modulation. Built in C++17 with JUCE.</p>
+      </div>
+      <div>
+        <h3>Explore</h3>
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#gallery">Screenshots</a></li>
+          <li><a href="#releases">Release notes</a></li>
+          <li><a href="downloads.html">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Project</h3>
+        <ul>
+          <li><a href="https://github.com/shido275/tandem" target="_blank" rel="noopener">Source on GitHub ↗</a></li>
+          <li><a href="https://github.com/shido275/tandem/releases" target="_blank" rel="noopener">Releases ↗</a></li>
+          <li><a href="https://github.com/shido275/tandem/actions" target="_blank" rel="noopener">Actions ↗</a></li>
+          <li><a href="https://github.com/shido275/tandem/blob/main/LICENSE" target="_blank" rel="noopener">License ↗</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Platforms</h3>
+        <ul>
+          <li>Windows 10+ (64-bit)</li>
+          <li>macOS (Apple silicon &amp; Intel)</li>
+          <li>Linux (x86_64)</li>
+        </ul>
+      </div>
+    </div>
+    <div class="wrap footer-bottom">
+      <p>© 2026 Tandem Audio. Tandem is proprietary software.</p>
+      <p>Release notes on this page update from GitHub Actions.</p>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" id="lightbox" aria-label="Screenshot preview">
+    <figure class="lightbox-inner">
+      <button class="lightbox-close" type="button" aria-label="Close preview">×</button>
+      <img src="" alt="">
+      <figcaption></figcaption>
+    </figure>
+  </dialog>
+</body>
+</html>
