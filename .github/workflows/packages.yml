@@ -2,12 +2,76 @@ name: Build packages
 
 on:
   workflow_dispatch:
+    inputs:
+      codephrase:
+        description: 'Type the release codephrase to build and publish a release'
+        required: true
+        default: ''
+        type: string
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check codephrase
+        id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          INPUT_CODEPHRASE: ${{ inputs.codephrase }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            phrase="$(printf '%s' "$INPUT_CODEPHRASE" | tr '[:upper:]' '[:lower:]' | tr -s '[:space:]' ' ' | sed 's/^ //;s/ $//')"
+            if [ "$phrase" = "giv it it" ]; then
+              echo "should_build=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "should_build=false" >> "$GITHUB_OUTPUT"
+              echo "Codephrase did not match. Release was not built."
+            fi
+          else
+            message="$(printf '%s' "$COMMIT_MESSAGE" | tr '[:upper:]' '[:lower:]' | tr '\n' ' ' | tr -s '[:space:]' ' ')"
+            if [[ "$message" == *"giv it it"* ]]; then
+              echo "should_build=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "should_build=false" >> "$GITHUB_OUTPUT"
+              echo "Commit message does not contain the release codephrase. Release was not built."
+            fi
+          fi
+
+      - name: Compute release metadata
+        id: meta
+        if: steps.check.outputs.should_build == 'true'
+        run: |
+          set -euo pipefail
+          short_sha="$(git rev-parse --short=7 HEAD)"
+          version="$(sed -n 's/^project(Tandem VERSION \([0-9][0-9.]*\).*/\1/p' tandem-native/CMakeLists.txt | head -n1)"
+          if [ -z "$version" ]; then
+            echo "Could not read the Tandem version from tandem-native/CMakeLists.txt" >&2
+            exit 1
+          fi
+          tag="v${version}-${short_sha}"
+          echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $tag"
+
   linux:
+    needs: prepare
+    if: needs.prepare.outputs.should_build == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -61,6 +125,8 @@ jobs:
           if-no-files-found: error
 
   flatpak:
+    needs: prepare
+    if: needs.prepare.outputs.should_build == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -95,6 +161,8 @@ jobs:
           if-no-files-found: error
 
   windows:
+    needs: prepare
+    if: needs.prepare.outputs.should_build == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -124,6 +192,8 @@ jobs:
           if-no-files-found: error
 
   macos:
+    needs: prepare
+    if: needs.prepare.outputs.should_build == 'true'
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
@@ -146,3 +216,110 @@ jobs:
           name: tandem-macos
           path: tandem-native/build/*.dmg
           if-no-files-found: error
+
+  release:
+    needs: [prepare, linux, flatpak, windows, macos]
+    if: needs.prepare.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tandem-linux
+          path: artifacts/linux
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tandem-flatpak
+          path: artifacts/flatpak
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tandem-windows
+          path: artifacts/windows
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tandem-macos
+          path: artifacts/macos
+
+      - name: Assemble release assets
+        env:
+          SHORT_SHA: ${{ needs.prepare.outputs.short_sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+
+          for f in artifacts/linux/*; do
+            [ -f "$f" ] || continue
+            case "$(basename "$f")" in
+              *.deb) cp "$f" "release/Tandem-${SHORT_SHA}-Linux.deb" ;;
+              *.rpm) cp "$f" "release/Tandem-${SHORT_SHA}-Linux.rpm" ;;
+              *.AppImage) cp "$f" "release/Tandem-${SHORT_SHA}-Linux.AppImage" ;;
+              *.snap) cp "$f" "release/Tandem-${SHORT_SHA}-Linux.snap" ;;
+              *.pkg.tar.zst) cp "$f" "release/Tandem-${SHORT_SHA}-Linux.pkg.tar.zst" ;;
+              *.tar.gz) cp "$f" "release/Tandem-${SHORT_SHA}-Linux.tar.gz" ;;
+              *.tar.xz) cp "$f" "release/Tandem-${SHORT_SHA}-Linux.tar.xz" ;;
+              *.tar.bz2) cp "$f" "release/Tandem-${SHORT_SHA}-Linux.tar.bz2" ;;
+              *.zip) cp "$f" "release/Tandem-${SHORT_SHA}-Linux.zip" ;;
+              *) echo "Unexpected Linux asset: $f" >&2; exit 1 ;;
+            esac
+          done
+
+          for f in artifacts/flatpak/*.flatpak; do
+            [ -f "$f" ] || continue
+            cp "$f" "release/Tandem-${SHORT_SHA}-Linux.flatpak"
+          done
+
+          for f in artifacts/windows/*; do
+            [ -f "$f" ] || continue
+            case "$(basename "$f")" in
+              *.exe) cp "$f" "release/Tandem-${SHORT_SHA}-Windows.exe" ;;
+              *.zip) cp "$f" "release/Tandem-${SHORT_SHA}-Windows.zip" ;;
+              *) echo "Unexpected Windows asset: $f" >&2; exit 1 ;;
+            esac
+          done
+
+          for f in artifacts/macos/*.dmg; do
+            [ -f "$f" ] || continue
+            cp "$f" "release/Tandem-${SHORT_SHA}-macOS.dmg"
+          done
+
+          required=(
+            "Tandem-${SHORT_SHA}-Linux.deb"
+            "Tandem-${SHORT_SHA}-Linux.rpm"
+            "Tandem-${SHORT_SHA}-Linux.AppImage"
+            "Tandem-${SHORT_SHA}-Linux.snap"
+            "Tandem-${SHORT_SHA}-Linux.pkg.tar.zst"
+            "Tandem-${SHORT_SHA}-Linux.tar.gz"
+            "Tandem-${SHORT_SHA}-Linux.tar.xz"
+            "Tandem-${SHORT_SHA}-Linux.tar.bz2"
+            "Tandem-${SHORT_SHA}-Linux.zip"
+            "Tandem-${SHORT_SHA}-Linux.flatpak"
+            "Tandem-${SHORT_SHA}-Windows.exe"
+            "Tandem-${SHORT_SHA}-Windows.zip"
+            "Tandem-${SHORT_SHA}-macOS.dmg"
+          )
+          for name in "${required[@]}"; do
+            if [ ! -f "release/$name" ]; then
+              echo "Missing release asset: $name" >&2
+              exit 1
+            fi
+          done
+          ls -l release
+
+      - name: Create or update tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          title="Tandem ${TAG}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+          else
+            gh release create "$TAG" release/* --target "$GITHUB_SHA" --title "$title" --generate-notes
+          fi
+          echo "Published release: $TAG"
