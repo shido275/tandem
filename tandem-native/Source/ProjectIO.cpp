@@ -196,6 +196,17 @@ juce::var toVar(const Project& project)
     root->setProperty("snap", project.snap.load());
     root->setProperty("clickSound", project.clickSound.load());
     root->setProperty("masterGain", project.masterGain.load());
+    root->setProperty("artist", project.metadata.artist);
+    root->setProperty("album", project.metadata.album);
+    root->setProperty("genre", project.metadata.genre);
+    root->setProperty("year", project.metadata.year);
+    root->setProperty("musicalKey", project.metadata.musicalKey);
+    root->setProperty("copyright", project.metadata.copyright);
+    root->setProperty("notes", project.metadata.notes);
+    root->setProperty("lyrics", project.metadata.lyrics);
+    root->setProperty("musicBrainzId", project.metadata.musicBrainzId);
+    root->setProperty("musicBrainzType", project.metadata.musicBrainzType);
+    root->setProperty("musicBrainzUrl", project.metadata.musicBrainzUrl);
 
     juce::Array<juce::var> markers;
 
@@ -302,6 +313,18 @@ bool applyJson(Project& project, const juce::String& json, juce::String& error)
             project.snap.store(static_cast<double>(root->getProperty("snap")));
         project.clickSound.store(static_cast<int>(root->getProperty("clickSound")));
         project.masterGain.store(static_cast<float>(root->getProperty("masterGain")));
+        project.metadata = {};
+        project.metadata.artist = root->getProperty("artist").toString();
+        project.metadata.album = root->getProperty("album").toString();
+        project.metadata.genre = root->getProperty("genre").toString();
+        project.metadata.year = root->getProperty("year").toString();
+        project.metadata.musicalKey = root->getProperty("musicalKey").toString();
+        project.metadata.copyright = root->getProperty("copyright").toString();
+        project.metadata.notes = root->getProperty("notes").toString();
+        project.metadata.lyrics = root->getProperty("lyrics").toString();
+        project.metadata.musicBrainzId = root->getProperty("musicBrainzId").toString();
+        project.metadata.musicBrainzType = root->getProperty("musicBrainzType").toString();
+        project.metadata.musicBrainzUrl = root->getProperty("musicBrainzUrl").toString();
 
         project.markers.clear();
         if (auto* markers = root->getProperty("markers").getArray())

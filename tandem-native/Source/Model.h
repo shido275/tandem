@@ -29,6 +29,22 @@ struct Marker
     double beat = 0.0;
 };
 
+// Song information and project notes, in the style of a DAW project info page.
+struct ProjectMetadata
+{
+    juce::String artist;
+    juce::String album;
+    juce::String genre;
+    juce::String year;
+    juce::String musicalKey;
+    juce::String copyright;
+    juce::String notes;
+    juce::String lyrics;
+    juce::String musicBrainzId;
+    juce::String musicBrainzType;
+    juce::String musicBrainzUrl;
+};
+
 enum class ModDeviceType { lfo, envelope, random, step, macro };
 enum class ModTarget { volume, pan, lowpass, drive };
 
@@ -226,6 +242,7 @@ public:
     Project() { buildDemo(); }
 
     juce::String name { "Night Transit" };
+    ProjectMetadata metadata;
     std::atomic<double> bpm { 112.0 };
     std::atomic<int> beatsPerBar { 4 };
     std::atomic<int> bars { 8 };
@@ -281,6 +298,7 @@ public:
     {
         Project demo;
         name = demo.name;
+        metadata = demo.metadata;
         bpm.store(demo.bpm.load());
         beatsPerBar.store(demo.beatsPerBar.load());
         bars.store(demo.bars.load());
@@ -501,6 +519,15 @@ private:
         markers.push_back({ "Intro", 0.0 });
         markers.push_back({ "Groove", 8.0 });
         markers.push_back({ "Lift", 24.0 });
+
+        metadata.artist = "Tandem";
+        metadata.album = "Demo Sessions";
+        metadata.genre = "Electronic";
+        metadata.year = "2026";
+        metadata.musicalKey = "D minor";
+        metadata.copyright = juce::String::fromUTF8("\xc2\xa9 Tandem Audio");
+        metadata.notes = "Built-in demo song.\nUse Song Information for the project data, "
+                         "or match a song or album with MusicBrainz.";
     }
 };
 } // namespace tandem

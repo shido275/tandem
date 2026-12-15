@@ -77,7 +77,7 @@ enum class Icon
     rewind, play, pause, stop, record, loop, metronome, upload, download,
     settings, help, grid, undo, redo, flag, scissors, copy, trash, plus,
     piano, magnet, zoomIn, zoomOut, mixer, automation, sliders, wave,
-    chevronDown, x, headphones
+    chevronDown, x, headphones, note
 };
 
 inline void drawIcon(juce::Graphics& g, Icon icon, juce::Rectangle<float> area,
@@ -325,6 +325,23 @@ inline void drawIcon(juce::Graphics& g, Icon icon, juce::Rectangle<float> area,
             g.fillRect(juce::Rectangle<float>(point(10, 18), point(13, 24)));
             g.fillRect(juce::Rectangle<float>(point(19, 18), point(22, 24)));
             break;
+
+        case Icon::note:
+        {
+            juce::Path page;
+            page.startNewSubPath(point(9, 6));
+            page.lineTo(point(19, 6));
+            page.lineTo(point(24, 11));
+            page.lineTo(point(24, 26));
+            page.lineTo(point(9, 26));
+            page.closeSubPath();
+            g.strokePath(page, juce::PathStrokeType(thickness * scale * 1.3f));
+            strokeLine(19, 6, 19, 11);
+            strokeLine(19, 11, 24, 11);
+            strokeLine(12, 16, 21, 16);
+            strokeLine(12, 20, 21, 20);
+            break;
+        }
     }
 }
 

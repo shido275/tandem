@@ -46,11 +46,15 @@ target_sources(Tandem PRIVATE
   Source/PianoRollComponent.cpp
   Source/PluginHost.h
   Source/PluginHost.cpp
+  Source/MusicBrainzClient.h
+  Source/MusicBrainzClient.cpp
+  Source/ProjectDataPanel.cpp
 )
 
 target_compile_definitions(Tandem PRIVATE
   JUCE_WEB_BROWSER=0
   JUCE_USE_CURL=0
+  JUCE_MODAL_LOOPS_PERMITTED=1
   JUCE_PLUGINHOST_VST3=1
   JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:Tandem,JUCE_PRODUCT_NAME>"
   JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Tandem,JUCE_VERSION>"

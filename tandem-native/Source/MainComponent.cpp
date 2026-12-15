@@ -55,6 +55,7 @@ MainComponent::MainComponent()
     addChildComponent(automation);
     addChildComponent(settingsPanel);
     addChildComponent(modulations);
+    addChildComponent(projectData);
 
     transport.onFileMenu = [this] { showFileMenu(); };
     transport.onRecord = [this] { toggleRecording(); };
@@ -329,6 +330,12 @@ MainComponent::MainComponent()
 
     modulations.onBeforeEdit = [this] { pushUndo(); };
     modulations.onChanged = [this] { markChanged(); };
+    projectData.onBeforeEdit = [this] { pushUndo(); };
+    projectData.onChanged = [this]
+    {
+        markChanged();
+        transport.refresh();
+    };
 
     pluginHost.startScan();
 
@@ -368,6 +375,9 @@ int MainComponent::dockHeight() const
     if (tab == EditorTab::modulations)
         return 338;
 
+    if (tab == EditorTab::projectData)
+        return 404;
+
     return ui::dockHeight;
 }
 
@@ -395,7 +405,7 @@ juce::Rectangle<int> MainComponent::arrangementBounds() const
 
 juce::Rectangle<int> MainComponent::tabBounds(int index) const
 {
-    const int widths[5] = { 88, 138, 128, 96, 118 };
+    const int widths[6] = { 88, 138, 128, 96, 118, 126 };
     int x = dockBounds().getX();
 
     for (int tabIndex = 0; tabIndex < index; ++tabIndex)
@@ -423,11 +433,13 @@ void MainComponent::paint(juce::Graphics& g)
     g.setColour(Colour::line);
     g.fillRect(0, dockBounds().getY(), getWidth(), 1);
 
-    const int activeIndex = tab == EditorTab::mixer ? 0 : tab == EditorTab::pianoRoll ? 1
+    const int activeIndex = tab == EditorTab::mixer ? 0
+                             : tab == EditorTab::pianoRoll ? 1
                              : tab == EditorTab::automation ? 2
-                             : tab == EditorTab::settings ? 3 : 4;
+                             : tab == EditorTab::settings ? 3
+                             : tab == EditorTab::modulations ? 4 : 5;
 
-    for (int index = 0; index < 5; ++index)
+    for (int index = 0; index < 6; ++index)
     {
         auto area = tabBounds(index);
         const bool active = index == activeIndex;
@@ -454,6 +466,8 @@ void MainComponent::paint(juce::Graphics& g)
             icon = ui::Icon::settings;
         else if (index == 4)
             icon = ui::Icon::sliders;
+        else if (index == 5)
+            icon = ui::Icon::note;
 
         const auto colour = active ? Colour::accent
                                    : (hover ? Colour::textSoft : juce::Colour(0xff616d79));
@@ -462,7 +476,8 @@ void MainComponent::paint(juce::Graphics& g)
                      colour, 1.2f);
         g.setColour(colour);
         g.setFont(ui::mono(7.0f));
-        const char* labels[5] = { "MIXER", "PIANO ROLL", "AUTOMATION", "SETTINGS", "MODULATIONS" };
+        const char* labels[6] = { "MIXER", "PIANO ROLL", "AUTOMATION", "SETTINGS",
+                                  "MODULATIONS", "PROJECT DATA" };
         g.drawText(labels[index], area.getX() + 34, area.getY(), area.getWidth() - 38,
                    area.getHeight(), juce::Justification::centredLeft, false);
 
@@ -516,6 +531,7 @@ void MainComponent::resized()
     automation.setBounds(content);
     settingsPanel.setBounds(content);
     modulations.setBounds(content);
+    projectData.setBounds(content);
 }
 
 void MainComponent::mouseDown(const juce::MouseEvent& event)
@@ -523,14 +539,15 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
     if (!dockBounds().withHeight(ui::dockTabsHeight).contains(event.getPosition()))
         return;
 
-    for (int index = 0; index < 5; ++index)
+    for (int index = 0; index < 6; ++index)
     {
         if (!tabBounds(index).contains(event.getPosition()))
             continue;
 
         setTab(index == 0 ? EditorTab::mixer : index == 1 ? EditorTab::pianoRoll
                          : index == 2 ? EditorTab::automation
-                         : index == 3 ? EditorTab::settings : EditorTab::modulations);
+                         : index == 3 ? EditorTab::settings
+                         : index == 4 ? EditorTab::modulations : EditorTab::projectData);
         return;
     }
 }
@@ -539,7 +556,7 @@ void MainComponent::mouseMove(const juce::MouseEvent& event)
 {
     int hovered = -1;
 
-    for (int index = 0; index < 5; ++index)
+    for (int index = 0; index < 6; ++index)
         if (tabBounds(index).contains(event.getPosition()))
             hovered = index;
 
@@ -574,6 +591,9 @@ void MainComponent::timerCallback()
 
     if (tab == EditorTab::modulations)
         modulations.refresh();
+
+    if (tab == EditorTab::projectData)
+        projectData.refresh();
 
     automation.refresh();
     handleRecordingResult();
@@ -644,6 +664,7 @@ void MainComponent::setTab(EditorTab newTab)
     automation.setVisible(tab == EditorTab::automation);
     settingsPanel.setVisible(tab == EditorTab::settings);
     modulations.setVisible(tab == EditorTab::modulations);
+    projectData.setVisible(tab == EditorTab::projectData);
 
     if (tab == EditorTab::pianoRoll)
     {
@@ -668,6 +689,9 @@ void MainComponent::setTab(EditorTab newTab)
 
     if (tab == EditorTab::modulations)
         modulations.setTrack(juce::jmax(0, arrangement.getSelectedTrack()));
+
+    if (tab == EditorTab::projectData)
+        projectData.syncFromProject();
 
     resized();
     repaint();
@@ -770,6 +794,7 @@ void MainComponent::renameProject()
                 {
                     safe->pushUndo();
                     safe->project.name = name;
+                    safe->projectData.syncFromProject();
                     safe->markChanged();
                     safe->transport.refresh();
                 }
@@ -1290,6 +1315,7 @@ void MainComponent::rebuildAfterLoad()
     automation.refreshTracks();
     automation.setTrack(0);
     modulations.setTrack(0);
+    projectData.syncFromProject();
     inspector.setTrack(0);
     selectClip(0, -1);
     arrangement.setHistoryState(!undoStack.empty(), !redoStack.empty());
@@ -1476,6 +1502,23 @@ void MainComponent::showEditorForSnapshot(int index)
         if (index == 15)
             modulations.showPacks();
 
+        resized();
+        repaint();
+        return;
+    }
+
+    if (index == 19)
+    {
+        setTab(EditorTab::projectData);
+        projectData.showDemoMatchesForSnapshot();
+        resized();
+        repaint();
+        return;
+    }
+
+    if (index == 18)
+    {
+        setTab(EditorTab::projectData);
         resized();
         repaint();
         return;

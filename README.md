@@ -4,6 +4,15 @@ Tandem is a native audio workstation for arranging clips, recording audio, editi
 
 The native app uses C++17 and JUCE 8.0.15. Its source is in `tandem-native/`. The older React prototype in `src/` is not part of the native build.
 
+## Project data and notes
+
+Open the **PROJECT DATA** tab in the dock. It combines a Studio One-style Song Information form with Sonar-style project notes.
+
+- **SONG INFORMATION** edits title, artist, album, genre, year, key and copyright. The track, item, marker and length totals update with the song.
+- **PROJECT NOTES** has two tabs: **NOTES** and **LYRICS**. Both save with the project.
+- **MUSICBRAINZ MATCH** searches the public MusicBrainz database for a song (recording) or an album (release). Select a result and press **USE MATCH** to fill Artist, Album, Year and Genre and save the MusicBrainz ID and link. A song match also fills Title; an album match keeps the current title. **OPEN** opens the result on musicbrainz.org.
+- MusicBrainz search needs network access and the system `curl` command. Tandem sends a descriptive User-Agent and one request at a time.
+
 ## Requirements
 
 The first CMake configure downloads JUCE 8.0.15, so you need network access and Git.

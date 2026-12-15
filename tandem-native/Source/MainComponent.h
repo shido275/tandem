@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include "AudioEngine.h"
+#include "MusicBrainzClient.h"
 #include "PianoRollComponent.h"
 #include "PluginHost.h"
 #include "Theme.h"
@@ -314,6 +315,32 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ModulationsPanel)
 };
 
+class ProjectDataPanel final : public juce::Component
+{
+public:
+    explicit ProjectDataPanel(Project& project, MusicBrainzClient::Fetcher fetcher = {});
+    ~ProjectDataPanel() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void mouseDown(const juce::MouseEvent& event) override;
+    void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
+    bool keyPressed(const juce::KeyPress& key) override;
+
+    void syncFromProject();
+    void refresh();
+    void showDemoMatchesForSnapshot();
+
+    std::function<void()> onBeforeEdit;
+    std::function<void()> onChanged;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ProjectDataPanel)
+};
+
 class MixerPanel final : public juce::Component
 {
 public:
@@ -417,7 +444,7 @@ public:
     bool writeMixToWav(const juce::File& file, juce::String& error);
 
 private:
-    enum class EditorTab { mixer, pianoRoll, automation, settings, modulations };
+    enum class EditorTab { mixer, pianoRoll, automation, settings, modulations, projectData };
 
     void timerCallback() override;
     void openPreferences();
@@ -463,6 +490,7 @@ private:
     AutomationPanel automation { project };
     SettingsPanel settingsPanel { project, engine };
     ModulationsPanel modulations { project };
+    ProjectDataPanel projectData { project };
 
     EditorTab tab = EditorTab::mixer;
     std::vector<juce::String> undoStack;

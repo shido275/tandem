@@ -1,8 +1,24 @@
 #include <JuceHeader.h>
+#include <atomic>
 #include "MainComponent.h"
 #include "PreferencesComponent.h"
 #include "ProjectIO.h"
+#include "MusicBrainzClient.h"
 #include "Theme.h"
+
+namespace
+{
+template <typename T>
+T* findProjectDataChild(juce::Component& parent, const char* id)
+{
+    for (auto* child : parent.getChildren())
+        if (child->getComponentID() == id)
+            if (auto* typed = dynamic_cast<T*>(child))
+                return typed;
+
+    return nullptr;
+}
+} // namespace
 
 class TandemApplication final : public juce::JUCEApplication
 {
@@ -73,6 +89,27 @@ public:
         if (commandLine.contains("--snapshot-modulations-packs"))
         {
             renderEditorSnapshot(commandLine, "--snapshot-modulations-packs", 15);
+            quit();
+            return;
+        }
+
+        if (commandLine.contains("--snapshot-project-data-match"))
+        {
+            renderEditorSnapshot(commandLine, "--snapshot-project-data-match", 19);
+            quit();
+            return;
+        }
+
+        if (commandLine.contains("--snapshot-project-data-min"))
+        {
+            renderEditorSnapshot(commandLine, "--snapshot-project-data-min", 18, 1080, 660);
+            quit();
+            return;
+        }
+
+        if (commandLine.contains("--snapshot-project-data"))
+        {
+            renderEditorSnapshot(commandLine, "--snapshot-project-data", 18);
             quit();
             return;
         }
@@ -372,6 +409,18 @@ private:
     {
         tandem::Project project;
         project.markers.push_back({ "Round trip", 12.0 });
+        project.metadata.artist = "Mira Hale";
+        project.metadata.album = "After Hours";
+        project.metadata.genre = "Synthwave";
+        project.metadata.year = "2024";
+        project.metadata.musicalKey = "F# minor";
+        const juce::String copyrightText = juce::String::fromUTF8("\xc2\xa9 2026 Night Label");
+        project.metadata.copyright = copyrightText;
+        project.metadata.notes = "Line one\nLine two";
+        project.metadata.lyrics = "La la";
+        project.metadata.musicBrainzId = "rec-123";
+        project.metadata.musicBrainzType = "recording";
+        project.metadata.musicBrainzUrl = "https://musicbrainz.org/recording/rec-123";
 
         tandem::ModDevice lfo;
         lfo.name = "Test LFO";
@@ -418,14 +467,644 @@ private:
                         && loaded.tracks[0]->modRack.devices.size() == 1
                         && loaded.tracks[0]->modRack.routes.size() == 1
                         && loaded.tracks[0]->modRack.devices[0].shape == "triangle"
-                        && loaded.tracks[0]->modRack.bypass;
+                        && loaded.tracks[0]->modRack.bypass
+                        && loaded.metadata.artist == "Mira Hale"
+                        && loaded.metadata.album == "After Hours"
+                        && loaded.metadata.genre == "Synthwave"
+                        && loaded.metadata.year == "2024"
+                        && loaded.metadata.musicalKey == "F# minor"
+                        && loaded.metadata.copyright == copyrightText
+                        && loaded.metadata.notes == "Line one\nLine two"
+                        && restored.metadata.lyrics == "La la"
+                        && restored.metadata.musicBrainzId == "rec-123"
+                        && restored.metadata.musicBrainzType == "recording"
+                        && restored.metadata.musicBrainzUrl
+                               == "https://musicbrainz.org/recording/rec-123";
 
         std::cout << "tracks: " << loaded.tracks.size() << ", markers: " << loaded.markers.size()
                   << ", bpm: " << loaded.bpm.load() << " -> " << (ok ? "ok" : "mismatch")
                   << std::endl;
 
+        if (!ok)
+            std::cout << "  metadata: artist='" << loaded.metadata.artist << "' album='"
+                      << loaded.metadata.album << "' genre='" << loaded.metadata.genre
+                      << "' year='" << loaded.metadata.year << "' key='"
+                      << loaded.metadata.musicalKey << "' copyright='" << loaded.metadata.copyright
+                      << "' notes='" << loaded.metadata.notes << "' lyrics='"
+                      << loaded.metadata.lyrics << "' mbid='" << loaded.metadata.musicBrainzId
+                      << "' type='" << loaded.metadata.musicBrainzType << "' url='"
+                      << loaded.metadata.musicBrainzUrl << "' restoredNotes='"
+                      << restored.metadata.notes << "' restoredLyrics='"
+                      << restored.metadata.lyrics << "' restoredUrl='"
+                      << restored.metadata.musicBrainzUrl << "'" << std::endl;
+
+        bool musicBrainzOk = true;
+        auto expectMb = [&musicBrainzOk](bool condition, const char* label)
+        {
+            if (!condition)
+            {
+                std::cout << "musicbrainz test failed: " << label << std::endl;
+                musicBrainzOk = false;
+            }
+        };
+
+        const auto songUrl = tandem::MusicBrainzClient::buildSearchUrl(
+            "Night Transit & More", "recording", 5);
+        expectMb(songUrl.startsWith("https://musicbrainz.org/ws/2/recording?"),
+                 "song search URL");
+        expectMb(songUrl.contains("fmt=json") && songUrl.contains("limit=5"),
+                 "song URL parameters");
+        expectMb(songUrl.contains("query=") && !songUrl.contains(" & More"),
+                 "song URL query encoding");
+        const auto albumUrl = tandem::MusicBrainzClient::buildSearchUrl("After Hours", "release");
+        expectMb(albumUrl.startsWith("https://musicbrainz.org/ws/2/release?"),
+                 "album search URL");
+
+        juce::String capturedUrl;
+        const juce::String recordingFixture = R"JSON(
+        {
+          "recordings": [
+            {
+              "id": "rec-1",
+              "title": "Night Transit",
+              "length": 215000,
+              "score": 100,
+              "first-release-date": "2024-05-10",
+              "artist-credit": [
+                { "name": "Mira Hale", "joinphrase": " feat. ", "artist": { "id": "art-1", "name": "Mira Hale" } },
+                { "name": "Kai", "artist": { "id": "art-2", "name": "Kai" } }
+              ],
+              "releases": [
+                {
+                  "id": "rel-1",
+                  "title": "After Hours",
+                  "date": "2024-05-10",
+                  "country": "US",
+                  "release-group": { "primary-type": "Album", "secondary-types": ["Live"] }
+                }
+              ],
+              "genres": [ { "name": "Synthwave" } ]
+            },
+            { "id": "", "title": "Invalid row" }
+          ]
+        }
+        )JSON";
+
+        tandem::MusicBrainzClient recordingClient(
+            [&](const juce::String& url, juce::String& response, juce::String& fetchError)
+            {
+                capturedUrl = url;
+                response = recordingFixture;
+                fetchError.clear();
+                return true;
+            });
+        juce::String mbError;
+        const auto recordings = recordingClient.search("Night Transit", "recording", mbError);
+        expectMb(mbError.isEmpty() && recordings.size() == 1, "recording result count");
+        expectMb(capturedUrl.startsWith("https://musicbrainz.org/ws/2/recording?"),
+                 "recording fetch URL");
+
+        if (recordings.size() == 1)
+        {
+            const auto& result = recordings[0];
+            expectMb(result.isValid() && result.entity == "recording", "recording identity");
+            expectMb(result.id == "rec-1" && result.title == "Night Transit",
+                     "recording title and id");
+            expectMb(result.artist == "Mira Hale feat. Kai" && result.artistId == "art-1",
+                     "recording artist credit");
+            expectMb(result.album == "After Hours" && result.releaseId == "rel-1",
+                     "recording release");
+            expectMb(result.releaseType == "Album / Live", "recording release type");
+            expectMb(result.date == "2024-05-10" && result.year == "2024",
+                     "recording release date");
+            expectMb(result.country == "US" && result.genre == "Synthwave",
+                     "recording country and genre");
+            expectMb(result.score == 100 && result.durationMs == 215000,
+                     "recording score and duration");
+            expectMb(result.url == "https://musicbrainz.org/recording/rec-1",
+                     "recording URL");
+            expectMb(result.subtitle().contains("After Hours")
+                         && result.subtitle().contains("Album / Live"),
+                     "recording subtitle");
+        }
+
+        const juce::String releaseFixture = R"JSON(
+        {
+          "releases": [
+            {
+              "id": "rel-2",
+              "title": "After Hours",
+              "date": "2024-05-10",
+              "country": "GB",
+              "score": 95,
+              "release-group": { "primary-type": "Album" },
+              "artist-credit": [
+                { "name": "Mira Hale", "artist": { "id": "art-1", "name": "Mira Hale" } }
+              ],
+              "label-info": [
+                { "catalog-number": "CAT-042", "label": { "name": "Night Label" } }
+              ],
+              "genres": [ { "name": "Electronic" } ]
+            }
+          ]
+        }
+        )JSON";
+
+        tandem::MusicBrainzClient releaseClient(
+            [&](const juce::String& url, juce::String& response, juce::String& fetchError)
+            {
+                capturedUrl = url;
+                response = releaseFixture;
+                fetchError.clear();
+                return true;
+            });
+        const auto releases = releaseClient.search("After Hours", "release", mbError);
+        expectMb(mbError.isEmpty() && releases.size() == 1, "release result count");
+        expectMb(capturedUrl.startsWith("https://musicbrainz.org/ws/2/release?"),
+                 "release fetch URL");
+
+        if (releases.size() == 1)
+        {
+            const auto& result = releases[0];
+            expectMb(result.isValid() && result.entity == "release"
+                         && result.album == "After Hours",
+                     "release identity");
+            expectMb(result.id == "rel-2" && result.title == "After Hours"
+                         && result.artist == "Mira Hale",
+                     "release title and artist");
+            expectMb(result.year == "2024" && result.releaseType == "Album"
+                         && result.country == "GB" && result.genre == "Electronic",
+                     "release metadata");
+            expectMb(result.label == "Night Label" && result.catalogNumber == "CAT-042",
+                     "release label info");
+            expectMb(result.url == "https://musicbrainz.org/release/rel-2"
+                         && result.score == 95,
+                     "release URL and score");
+        }
+
+        // Real search payloads often use tags instead of genres.
+        juce::String tagError;
+        const auto tagResults = tandem::MusicBrainzClient::parseSearchResponse(
+            R"JSON({"recordings":[{"id":"rec-tags","title":"Tag Song","artist-credit":[{"name":"Tag Artist","artist":{"id":"art-tags"}}],"tags":[{"name":"Ambient","count":3}]}]})JSON",
+            "recording", tagError);
+        expectMb(tagError.isEmpty() && tagResults.size() == 1
+                     && tagResults[0].artist == "Tag Artist" && tagResults[0].genre == "Ambient"
+                     && tagResults[0].year.isEmpty(),
+                 "tags fallback and optional fields");
+
+        juce::String apiParseError;
+        const auto apiErrorResults = tandem::MusicBrainzClient::parseSearchResponse(
+            R"JSON({"error":"The MusicBrainz web server is currently busy. Please try again later."})JSON",
+            "recording", apiParseError);
+        expectMb(apiErrorResults.isEmpty() && apiParseError.contains("currently busy"),
+                 "API error message");
+
+        // Applying matches: recording fills title and album, release keeps title,
+        // and empty result fields preserve existing values.
+        tandem::Project applied;
+        applied.name = "Old Title";
+        applied.metadata.artist = "Old Artist";
+        applied.metadata.album = "Old Album";
+        applied.metadata.year = "1999";
+        applied.metadata.genre = "Rock";
+        applied.metadata.musicalKey = "C major";
+        applied.metadata.copyright = "Old Label";
+        applied.metadata.notes = "Keep notes";
+        applied.metadata.lyrics = "Keep lyrics";
+
+        if (recordings.size() == 1)
+        {
+            tandem::applyMusicBrainzResult(applied, recordings[0]);
+            expectMb(applied.name == "Night Transit" && applied.metadata.album == "After Hours"
+                         && applied.metadata.artist == "Mira Hale feat. Kai"
+                         && applied.metadata.year == "2024"
+                         && applied.metadata.genre == "Synthwave",
+                     "recording match fills song data");
+            expectMb(applied.metadata.musicBrainzId == "rec-1"
+                         && applied.metadata.musicBrainzType == "recording"
+                         && applied.metadata.musicBrainzUrl
+                                == "https://musicbrainz.org/recording/rec-1",
+                     "recording match saves MusicBrainz link");
+            expectMb(applied.metadata.musicalKey == "C major"
+                         && applied.metadata.copyright == "Old Label"
+                         && applied.metadata.notes == "Keep notes"
+                         && applied.metadata.lyrics == "Keep lyrics",
+                     "recording match keeps notes and lyrics");
+        }
+
+        if (releases.size() == 1)
+        {
+            applied.name = "Keep Song Title";
+            applied.metadata.album = "Old Album";
+            applied.metadata.artist = "Old Artist";
+            applied.metadata.year = "1999";
+            applied.metadata.genre = "Rock";
+            tandem::applyMusicBrainzResult(applied, releases[0]);
+            expectMb(applied.name == "Keep Song Title" && applied.metadata.album == "After Hours"
+                         && applied.metadata.artist == "Mira Hale"
+                         && applied.metadata.year == "2024"
+                         && applied.metadata.genre == "Electronic",
+                     "release match keeps title and fills album");
+            expectMb(applied.metadata.musicBrainzId == "rel-2"
+                         && applied.metadata.musicBrainzType == "release"
+                         && applied.metadata.musicBrainzUrl
+                                == "https://musicbrainz.org/release/rel-2",
+                     "release match saves MusicBrainz link");
+        }
+
+        tandem::Project partialApply;
+        partialApply.name = "Original Song";
+        partialApply.metadata.artist = "Original Artist";
+        partialApply.metadata.album = "Original Album";
+        partialApply.metadata.year = "2001";
+        partialApply.metadata.genre = "Jazz";
+        tandem::MusicBrainzResult partialMatch;
+        partialMatch.entity = "recording";
+        partialMatch.id = "rec-partial";
+        partialMatch.title = "Matched Song";
+        partialMatch.url = "https://musicbrainz.org/recording/rec-partial";
+        tandem::applyMusicBrainzResult(partialApply, partialMatch);
+        expectMb(partialApply.name == "Matched Song"
+                     && partialApply.metadata.artist == "Original Artist"
+                     && partialApply.metadata.album == "Original Album"
+                     && partialApply.metadata.year == "2001"
+                     && partialApply.metadata.genre == "Jazz"
+                     && partialApply.metadata.musicBrainzId == "rec-partial",
+                 "empty result fields keep project values");
+
+        tandem::Project invalidApply;
+        invalidApply.name = "Unchanged";
+        invalidApply.metadata.notes = "Still here";
+        tandem::MusicBrainzResult invalidMatch;
+        invalidMatch.entity = "recording";
+        invalidMatch.id = "broken";
+        tandem::applyMusicBrainzResult(invalidApply, invalidMatch);
+        expectMb(invalidApply.name == "Unchanged" && invalidApply.metadata.notes == "Still here"
+                     && invalidApply.metadata.musicBrainzId.isEmpty(),
+                 "invalid match changes nothing");
+
+        std::atomic<bool> cancelFlag { true };
+        bool cancelFetcherCalled = false;
+        tandem::MusicBrainzClient cancelledClient(
+            [&](const juce::String&, juce::String& fetchResponse, juce::String& fetchError)
+            {
+                cancelFetcherCalled = true;
+                fetchResponse = "{}";
+                fetchError.clear();
+                return true;
+            });
+        const auto cancelledSearch = cancelledClient.search("Night Transit", "recording", mbError,
+                                                           &cancelFlag);
+        expectMb(cancelledSearch.isEmpty() && mbError == "Search cancelled."
+                     && !cancelFetcherCalled,
+                 "cancelled search");
+
+        bool fetcherCalled = false;
+        tandem::MusicBrainzClient failingClient(
+            [&](const juce::String&, juce::String& response, juce::String& fetchError)
+            {
+                fetcherCalled = true;
+                response.clear();
+                fetchError = "offline";
+                return false;
+            });
+        const auto failedSearch = failingClient.search("Night Transit", "recording", mbError);
+        expectMb(failedSearch.isEmpty() && mbError == "offline" && fetcherCalled,
+                 "fetch failure");
+        fetcherCalled = false;
+        const auto emptyQuery = failingClient.search("   ", "recording", mbError);
+        expectMb(emptyQuery.isEmpty() && mbError.contains("Enter") && !fetcherCalled,
+                 "empty query");
+
+        juce::String parseError;
+        const auto badJson = tandem::MusicBrainzClient::parseSearchResponse("not json", "recording",
+                                                                             parseError);
+        expectMb(badJson.isEmpty() && parseError.contains("unreadable"), "invalid JSON");
+        parseError.clear();
+        const auto noRows = tandem::MusicBrainzClient::parseSearchResponse(
+            "{\"recordings\":[]}", "recording", parseError);
+        expectMb(noRows.isEmpty() && parseError.isEmpty(), "zero results is not an error");
+        parseError.clear();
+        const auto missingRows = tandem::MusicBrainzClient::parseSearchResponse(
+            "{}", "release", parseError);
+        expectMb(missingRows.isEmpty() && parseError.contains("no albums"),
+                 "missing result list");
+
+        // Headless panel flow: search, select a result, apply, switch lyrics, edit notes,
+        // clear the query, then restore the saved undo snapshot.
+        bool panelFlowOk = true;
+        const char* flowStage = "initial";
+        {
+            tandem::Project flowProject;
+            flowProject.name = "Old Song";
+            flowProject.metadata.artist = "Old Artist";
+            flowProject.metadata.album = "Old Album";
+            flowProject.metadata.year = "1999";
+            flowProject.metadata.genre = "Rock";
+            flowProject.metadata.notes = "Old notes";
+
+            const juce::String flowFixture = R"JSON(
+            {
+              "recordings": [
+                {
+                  "id": "flow-rec-1",
+                  "title": "Night Transit",
+                  "score": 100,
+                  "first-release-date": "2025-04-12",
+                  "artist-credit": [
+                    { "name": "Flow Artist", "artist": { "id": "flow-art-1", "name": "Flow Artist" } }
+                  ],
+                  "releases": [
+                    {
+                      "id": "flow-rel-1",
+                      "title": "Flow Album",
+                      "date": "2025-04-12",
+                      "release-group": { "primary-type": "Album" }
+                    }
+                  ],
+                  "tags": [ { "name": "Dream Pop", "count": 2 } ]
+                },
+                {
+                  "id": "flow-rec-2",
+                  "title": "Night Transit (Live)",
+                  "score": 90,
+                  "first-release-date": "2026-01-20",
+                  "artist-credit": [
+                    { "name": "Flow Artist", "artist": { "id": "flow-art-1", "name": "Flow Artist" } }
+                  ],
+                  "releases": [
+                    {
+                      "id": "flow-rel-2",
+                      "title": "Flow Live",
+                      "date": "2026-01-20",
+                      "release-group": { "primary-type": "Live" }
+                    }
+                  ],
+                  "tags": [ { "name": "Dream Pop", "count": 2 } ]
+                }
+              ],
+              "releases": [
+                {
+                  "id": "flow-rel-10",
+                  "title": "Flow Album",
+                  "date": "2024-02-03",
+                  "country": "CA",
+                  "score": 98,
+                  "release-group": { "primary-type": "Album" },
+                  "artist-credit": [
+                    { "name": "Album Artist", "artist": { "id": "flow-art-10", "name": "Album Artist" } }
+                  ],
+                  "genres": [ { "name": "Indie Pop" } ]
+                }
+              ]
+            }
+            )JSON";
+
+            juce::String requestedFlowUrl;
+            tandem::MusicBrainzClient::Fetcher flowFetcher =
+                [&](const juce::String& url, juce::String& fetchResponse, juce::String& fetchError)
+                {
+                    requestedFlowUrl = url;
+                    fetchResponse = flowFixture;
+                    fetchError.clear();
+                    return true;
+                };
+
+            int beforeEdits = 0;
+            int changes = 0;
+            juce::String firstUndoSnapshot;
+
+            {
+                tandem::ProjectDataPanel panel(flowProject, flowFetcher);
+                panel.onBeforeEdit = [&]
+                {
+                    ++beforeEdits;
+
+                    if (beforeEdits == 1)
+                        firstUndoSnapshot = tandem::ProjectIO::toJson(flowProject);
+                };
+                panel.onChanged = [&] { ++changes; };
+                panel.setSize(1400, 372);
+                panel.syncFromProject();
+
+                auto* titleEditor = findProjectDataChild<juce::TextEditor>(
+                    panel, "projectData.title");
+                auto* artistEditor = findProjectDataChild<juce::TextEditor>(
+                    panel, "projectData.artist");
+                auto* notesEditor = findProjectDataChild<juce::TextEditor>(
+                    panel, "projectData.notesEditor");
+                auto* lyricsEditor = findProjectDataChild<juce::TextEditor>(
+                    panel, "projectData.lyricsEditor");
+                auto* searchEditor = findProjectDataChild<juce::TextEditor>(
+                    panel, "projectData.searchEditor");
+                auto* searchButton = findProjectDataChild<juce::TextButton>(
+                    panel, "projectData.searchButton");
+                auto* albumButton = findProjectDataChild<juce::TextButton>(
+                    panel, "projectData.albumButton");
+                auto* useButton = findProjectDataChild<juce::TextButton>(
+                    panel, "projectData.useButton");
+                auto* lyricsTab = findProjectDataChild<juce::TextButton>(
+                    panel, "projectData.lyricsTab");
+
+                auto pump = [](int milliseconds)
+                {
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil(milliseconds);
+                };
+
+                panelFlowOk = titleEditor != nullptr && artistEditor != nullptr
+                              && notesEditor != nullptr && lyricsEditor != nullptr
+                              && searchEditor != nullptr && searchButton != nullptr
+                              && albumButton != nullptr && useButton != nullptr
+                              && lyricsTab != nullptr;
+
+                if (panelFlowOk)
+                    panelFlowOk = titleEditor->getText() == "Old Song"
+                                  && searchEditor->getText() == "Old Song Old Artist"
+                                  && notesEditor->getText() == "Old notes"
+                                  && !lyricsEditor->isVisible() && !useButton->isEnabled();
+
+                if (panelFlowOk)
+                {
+                    flowStage = "song search";
+                    searchEditor->setText("Night Transit", true);
+                    searchButton->triggerClick();
+                    pump(10);
+
+                    for (int wait = 0; wait < 300 && !searchButton->isEnabled(); ++wait)
+                        pump(10);
+
+                    panelFlowOk = searchButton->isEnabled() && useButton->isEnabled()
+                                  && requestedFlowUrl.startsWith(
+                                      "https://musicbrainz.org/ws/2/recording?")
+                                  && flowProject.name == "Old Song"
+                                  && panel.keyPressed(juce::KeyPress(juce::KeyPress::downKey))
+                                  && panel.keyPressed(juce::KeyPress(juce::KeyPress::upKey));
+                }
+
+                if (panelFlowOk)
+                {
+                    flowStage = "song apply";
+                    useButton->triggerClick();
+                    pump(10);
+                    panelFlowOk = flowProject.name == "Night Transit"
+                                  && flowProject.metadata.artist == "Flow Artist"
+                                  && flowProject.metadata.album == "Flow Album"
+                                  && flowProject.metadata.year == "2025"
+                                  && flowProject.metadata.genre == "Dream Pop"
+                                  && flowProject.metadata.musicBrainzId == "flow-rec-1"
+                                  && flowProject.metadata.musicBrainzType == "recording"
+                                  && flowProject.metadata.musicBrainzUrl
+                                         == "https://musicbrainz.org/recording/flow-rec-1"
+                                  && flowProject.metadata.notes == "Old notes"
+                                  && titleEditor->getText() == "Night Transit"
+                                  && beforeEdits == 1 && changes == 1;
+                }
+
+                if (panelFlowOk)
+                {
+                    flowStage = "lyrics edit";
+                    lyricsTab->triggerClick();
+                    pump(10);
+                    panelFlowOk = lyricsEditor->isVisible() && !notesEditor->isVisible();
+                    lyricsEditor->setText("Flow lyrics", true);
+                    pump(10);
+                    panelFlowOk = panelFlowOk && flowProject.metadata.lyrics == "Flow lyrics"
+                                  && beforeEdits == 2 && changes == 2;
+                }
+
+                if (panelFlowOk)
+                {
+                    flowStage = "empty query";
+                    searchEditor->setText("   ", true);
+                    searchButton->triggerClick();
+                    pump(10);
+                    panelFlowOk = !useButton->isEnabled()
+                                  && flowProject.metadata.lyrics == "Flow lyrics";
+                }
+
+                if (panelFlowOk)
+                {
+                    flowStage = "undo restore";
+                    juce::String undoError;
+                    panelFlowOk = tandem::ProjectIO::applyJson(flowProject, firstUndoSnapshot,
+                                                               undoError)
+                                  && flowProject.name == "Old Song"
+                                  && flowProject.metadata.artist == "Old Artist"
+                                  && flowProject.metadata.album == "Old Album"
+                                  && flowProject.metadata.notes == "Old notes"
+                                  && flowProject.metadata.lyrics.isEmpty();
+                    panel.syncFromProject();
+                    panelFlowOk = panelFlowOk && titleEditor->getText() == "Old Song"
+                                  && notesEditor->getText() == "Old notes"
+                                  && lyricsEditor->getText().isEmpty();
+                }
+
+                if (panelFlowOk)
+                {
+                    flowStage = "album search";
+                    albumButton->triggerClick();
+                    pump(10);
+                    panelFlowOk = !useButton->isEnabled()
+                                  && flowProject.metadata.artist == "Old Artist";
+
+                    searchEditor->setText("Flow Album", true);
+                    searchButton->triggerClick();
+                    pump(10);
+
+                    for (int wait = 0; wait < 300 && !searchButton->isEnabled(); ++wait)
+                        pump(10);
+
+                    panelFlowOk = panelFlowOk && searchButton->isEnabled()
+                                  && useButton->isEnabled()
+                                  && requestedFlowUrl.startsWith(
+                                      "https://musicbrainz.org/ws/2/release?");
+                }
+
+                if (panelFlowOk)
+                {
+                    flowStage = "album apply";
+                    const int editsBeforeAlbum = beforeEdits;
+                    const int changesBeforeAlbum = changes;
+                    useButton->triggerClick();
+                    pump(10);
+                    panelFlowOk = flowProject.name == "Old Song"
+                                  && flowProject.metadata.artist == "Album Artist"
+                                  && flowProject.metadata.album == "Flow Album"
+                                  && flowProject.metadata.year == "2024"
+                                  && flowProject.metadata.genre == "Indie Pop"
+                                  && flowProject.metadata.musicBrainzId == "flow-rel-10"
+                                  && flowProject.metadata.musicBrainzType == "release"
+                                  && flowProject.metadata.musicBrainzUrl
+                                         == "https://musicbrainz.org/release/flow-rel-10"
+                                  && flowProject.metadata.notes == "Old notes"
+                                  && titleEditor->getText() == "Old Song"
+                                  && beforeEdits == editsBeforeAlbum + 1
+                                  && changes == changesBeforeAlbum + 1;
+                }
+            }
+
+            if (panelFlowOk)
+            {
+                flowStage = "auto query";
+                tandem::Project queryProject;
+                queryProject.name = "Old Song";
+                queryProject.metadata.artist = "Old Artist";
+                tandem::ProjectDataPanel queryPanel(queryProject, flowFetcher);
+                queryPanel.setSize(1400, 372);
+                queryPanel.syncFromProject();
+
+                auto* titleEditor = findProjectDataChild<juce::TextEditor>(
+                    queryPanel, "projectData.title");
+                auto* artistEditor = findProjectDataChild<juce::TextEditor>(
+                    queryPanel, "projectData.artist");
+                auto* searchEditor = findProjectDataChild<juce::TextEditor>(
+                    queryPanel, "projectData.searchEditor");
+                auto pump = [](int milliseconds)
+                {
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil(milliseconds);
+                };
+
+                bool queryOk = titleEditor != nullptr && artistEditor != nullptr
+                               && searchEditor != nullptr
+                               && searchEditor->getText() == "Old Song Old Artist";
+
+                if (queryOk)
+                {
+                    titleEditor->setText("New Song", true);
+                    pump(10);
+                    queryOk = queryProject.name == "New Song"
+                              && searchEditor->getText() == "New Song Old Artist";
+                }
+
+                if (queryOk)
+                {
+                    artistEditor->setText("New Artist", true);
+                    pump(10);
+                    queryOk = queryProject.metadata.artist == "New Artist"
+                              && searchEditor->getText() == "New Song New Artist";
+                }
+
+                if (queryOk)
+                {
+                    queryProject.name = "External Rename";
+                    queryPanel.syncFromProject();
+                    queryOk = titleEditor->getText() == "External Rename"
+                              && searchEditor->getText() == "External Rename New Artist";
+                }
+
+                panelFlowOk = panelFlowOk && queryOk;
+            }
+        }
+
+        if (!panelFlowOk)
+            std::cout << "panel flow test failed at " << flowStage << std::endl;
+
+        std::cout << "project metadata: " << (ok ? "ok" : "mismatch") << ", musicbrainz: "
+                  << (musicBrainzOk ? "ok" : "failed") << ", panel flow: "
+                  << (panelFlowOk ? "ok" : "failed") << std::endl;
+
         file.deleteFile();
-        return ok ? 0 : 1;
+        return ok && musicBrainzOk && panelFlowOk ? 0 : 1;
     }
 
     static int runSelfTest()
