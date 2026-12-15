@@ -1,0 +1,148 @@
+name: Build packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build and packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build g++ git \
+            libfreetype6-dev libfontconfig1-dev libasound2-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxinerama-dev \
+            libxrender-dev libxfixes-dev libxcomposite-dev \
+            libgl1-mesa-dev libglu1-mesa-dev libcurl4-openssl-dev \
+            rpm dpkg-dev fakeroot patchelf squashfs-tools zstd \
+            desktop-file-utils appstream
+
+      - name: Configure
+        run: cmake -S tandem-native -B tandem-native/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build tandem-native/build -j 4
+
+      - name: Download appimagetool
+        run: |
+          mkdir -p tools/pack
+          curl -L --fail -o tools/pack/appimagetool.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x tools/pack/appimagetool.AppImage
+
+      - name: Build deb, rpm, tar, AppImage, snap and Arch package
+        run: |
+          TANDEM_LIB_DIR=/usr/lib/x86_64-linux-gnu \
+            bash tandem-native/packaging/linux/build-all.sh \
+              tandem-native/build tandem-native/dist
+        env:
+          APPIMAGETOOL: ${{ github.workspace }}/tools/pack/appimagetool.AppImage
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tandem-linux
+          path: |
+            tandem-native/dist/*.deb
+            tandem-native/dist/*.rpm
+            tandem-native/dist/*.tar.gz
+            tandem-native/dist/*.tar.xz
+            tandem-native/dist/*.tar.bz2
+            tandem-native/dist/*.zip
+            tandem-native/dist/*.AppImage
+            tandem-native/dist/*.snap
+            tandem-native/dist/*.pkg.tar.zst
+          if-no-files-found: error
+
+  flatpak:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Flatpak tools and runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ git \
+            libfreetype6-dev libfontconfig1-dev libasound2-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxinerama-dev \
+            libxrender-dev libxfixes-dev libxcomposite-dev \
+            libgl1-mesa-dev libglu1-mesa-dev libcurl4-openssl-dev \
+            flatpak flatpak-builder elfutils appstream
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
+
+      - name: Build
+        run: |
+          cmake -S tandem-native -B tandem-native/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build tandem-native/build -j 4
+
+      - name: Build Flatpak
+        run: |
+          TANDEM_LIB_DIR=/usr/lib/x86_64-linux-gnu \
+            bash tandem-native/packaging/linux/build-flatpak.sh \
+              tandem-native/build tandem-native/dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tandem-flatpak
+          path: tandem-native/dist/*.flatpak
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install NSIS
+        run: choco install nsis -y
+
+      - name: Configure
+        run: cmake -S tandem-native -B tandem-native/build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build
+        run: cmake --build tandem-native/build --config Release
+
+      - name: Build installer and zip
+        working-directory: tandem-native/build
+        run: |
+          $env:PATH += ";C:\Program Files (x86)\NSIS"
+          cpack -C Release -G NSIS
+          cpack -C Release -G ZIP
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tandem-windows
+          path: |
+            tandem-native/build/*.exe
+            tandem-native/build/*.zip
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: |
+          cmake -S tandem-native -B tandem-native/build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build
+        run: cmake --build tandem-native/build --config Release -j 4
+
+      - name: Build DMG
+        working-directory: tandem-native/build
+        run: cpack -C Release -G DragNDrop
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tandem-macos
+          path: tandem-native/build/*.dmg
+          if-no-files-found: error

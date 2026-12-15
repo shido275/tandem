@@ -1,0 +1,36 @@
+name: tandem
+base: core24
+version: '0.1.0'
+summary: Audio workstation for arranging, recording and mixing
+description: |
+  Tandem is a native audio workstation for arranging clips, recording audio,
+  editing piano rolls and mixing tracks.
+grade: stable
+confinement: strict
+architectures:
+  - build-on: amd64
+
+apps:
+  tandem:
+    command: bin/tandem
+    desktop: meta/gui/tandem.desktop
+    plugs:
+      - audio-playback
+      - audio-record
+      - home
+      - x11
+      - wayland
+      - opengl
+      - desktop
+      - desktop-legacy
+
+parts:
+  tandem:
+    plugin: dump
+    source: files
+    organize:
+      Tandem: bin/Tandem
+      tandem: bin/tandem
+      lib: usr/lib
+      tandem.desktop: meta/gui/tandem.desktop
+      tandem.png: meta/gui/tandem.png

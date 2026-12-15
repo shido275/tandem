@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tandem
+Comment=Audio workstation for arranging, recording and mixing
+Exec=Tandem %F
+Icon=com.tandem.audio.Tandem
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+MimeType=application/x-tandem-project;
+StartupWMClass=Tandem
+StartupNotify=true
