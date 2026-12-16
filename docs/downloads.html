@@ -149,6 +149,7 @@
           <p class="eyebrow">Install</p>
           <h2>Quick install notes</h2>
           <p>Replace <code>&lt;commit&gt;</code> with the short commit hash in the downloaded file name. The commands below use the names of the release assets.</p>
+          <p>Tandem runs Lua ReaScripts and installs Lua ReaPack add-ons from the SCRIPTS tab. JSFX effects, themes, EEL2/Python scripts and compiled REAPER extensions are not supported.</p>
         </div>
 
         <div class="install-grid">
@@ -166,7 +167,7 @@
             <div class="install-body">
               <p>Open the DMG, drag <code>Tandem.app</code> to Applications, then launch it. If macOS blocks an unsigned build, right-click the app and choose Open.</p>
               <pre><code>Tandem-<span data-release-commit>&lt;commit&gt;</span>-macOS.dmg</code></pre>
-              <p>Audio Units and VST3 plug-ins are supported on macOS.</p>
+              <p>VST3 and CLAP plug-ins are supported on Windows, macOS and Linux. Audio Units are also supported on macOS. ARA-capable VST3 and AU plug-ins can run as ARA effects. AAX plug-ins cannot be loaded directly; Tandem offers the installed VST3, AU or CLAP version of an installed AAX plug-in. DirectX plug-ins are not supported.</p>
             </div>
           </details>
 

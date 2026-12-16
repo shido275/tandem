@@ -591,11 +591,15 @@ struct SettingsPanel::Impl
 
             case Page::fileVst:
                 section("Plug-ins");
-                info("VST HOST", "VST3, AU and LADSPA");
+                info("PLUG-IN HOST", "VST3" + dot() + "CLAP" + dot() + "AU" + dot() + "ARA");
                 info("BUILT-IN INSTRUMENTS", "Drums" + dot() + "Bass" + dot() + "Keys" + dot() + "Lead"
                                               + dot() + "Pad");
                 info("BUILT-IN EFFECTS", "Volume" + dot() + "pan" + dot() + "click");
-                note("Scan and load plug-ins from the FX button on a mixer strip.");
+                note("Host instruments and insert effects from the INS and FX tags on a mixer "
+                     "strip. Audio Units are available on macOS. ARA works with ARA-capable VST3 "
+                     "and AU plug-ins: choose the (ARA) entry. AAX plug-ins cannot be loaded; the "
+                     "AAX menu offers the installed VST3, AU or CLAP version instead. DirectX "
+                     "plug-ins are not supported.");
                 break;
 
             case Page::fileInit:

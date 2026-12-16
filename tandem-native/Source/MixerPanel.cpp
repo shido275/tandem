@@ -75,6 +75,13 @@ int MixerPanel::trackAtPoint(int x, int y) const
     return index < static_cast<int>(project.tracks.size()) ? index : -1;
 }
 
+juce::Rectangle<int> MixerPanel::insertTagBounds(int trackIndex, int tagIndex) const
+{
+    const auto strip = stripBounds(trackIndex);
+    const int tagStart = strip.getCentreX() - 36;
+    return { tagStart + tagIndex * 25, strip.getBottom() - 44, 22, 12 };
+}
+
 int MixerPanel::buttonAtPoint(int trackIndex, int x, int y) const
 {
     if (trackIndex < 0 || trackIndex >= static_cast<int>(project.tracks.size()))
@@ -260,12 +267,14 @@ void MixerPanel::paint(juce::Graphics& g)
         g.setColour(juce::Colour(0xff1d242c));
         g.fillRect(strip.getX() + 8, insertY - 5, strip.getWidth() - 16, 1);
 
+        const bool hasInstrument = track.instrumentPlugin != nullptr
+                                   || track.instrumentPluginPath.isNotEmpty();
         const bool hasFx = track.plugin != nullptr || track.pluginPath.isNotEmpty();
         const bool hasAuto = !track.volumeAutomation.empty() || !track.panAutomation.empty();
-        auto paintTag = [&](int x, const juce::String& text, bool on, bool autoTag)
+        auto paintTag = [&](const juce::Rectangle<int>& bounds, const juce::String& text, bool on,
+                            bool autoTag)
         {
-            juce::Rectangle<float> area(static_cast<float>(x), static_cast<float>(insertY),
-                                        22.0f, 12.0f);
+            juce::Rectangle<float> area = bounds.toFloat();
             g.setColour(on ? (autoTag ? ui::accentBlue.withAlpha(0.2f)
                                       : Colour::accent.withAlpha(0.2f))
                            : juce::Colour(0xff252d36));
@@ -274,15 +283,15 @@ void MixerPanel::paint(juce::Graphics& g)
                                       : Colour::accent.withAlpha(0.24f))
                            : juce::Colour(0xff252d36));
             g.drawRoundedRectangle(area, 2.0f, 1.0f);
-            g.setColour(on ? (autoTag ? juce::Colour(0xff7f9fd8) : juce::Colour(0xff6c9f94))
-                           : juce::Colour(0xff3f4955));
-            g.setFont(ui::mono(5.0f));
+            g.setColour(on ? (autoTag ? juce::Colour(0xffa8c8ff) : juce::Colour(0xff8fd0c0))
+                           : juce::Colour(0xff8a98a6));
+            g.setFont(ui::mono(6.0f));
             g.drawText(text, area, juce::Justification::centred, false);
         };
 
-        const int tagStart = strip.getCentreX() - 25;
-        paintTag(tagStart, "FX", hasFx, false);
-        paintTag(tagStart + 26, "AUTO", hasAuto, true);
+        paintTag(insertTagBounds(index, 0), "INS", hasInstrument, false);
+        paintTag(insertTagBounds(index, 1), "FX", hasFx, false);
+        paintTag(insertTagBounds(index, 2), "AUTO", hasAuto, true);
 
         // Buttons.
         const bool isAudio = track.instrument.equalsIgnoreCase("Audio");
@@ -477,6 +486,18 @@ void MixerPanel::mouseDown(const juce::MouseEvent& event)
 
     if (onSelectTrack)
         onSelectTrack(index);
+
+    const auto insertTags = insertTagBounds(index, 0)
+                                .getUnion(insertTagBounds(index, 1))
+                                .expanded(2, 4);
+
+    if (insertTags.contains(event.getPosition()))
+    {
+        if (onFxRequested)
+            onFxRequested(index);
+
+        return;
+    }
 
     const int button = buttonAtPoint(index, event.x, event.y);
 

@@ -1,6 +1,8 @@
 # Tandem
 
-Tandem is a native audio workstation for arranging clips, recording audio, editing piano rolls, mixing tracks and modulating parameters.
+Tandem is a native audio workstation for arranging clips, recording audio, editing piano rolls, mixing tracks and modulating parameters. It hosts VST3 and CLAP instrument and effect plug-ins on Windows, macOS and Linux, plus Audio Units on macOS. ARA-capable VST3 and AU plug-ins can run as ARA effects. AAX plug-ins cannot be loaded directly; Tandem offers the installed VST3, AU or CLAP version of an installed AAX plug-in. DirectX plug-ins are not supported.
+
+Tandem also runs Lua ReaScripts and installs Lua ReaPack add-ons. JSFX effects, themes, EEL2/Python scripts and compiled REAPER extensions are not supported.
 
 The native app uses C++17 and JUCE 8.0.15. Its source is in `tandem-native/`. The older React prototype in `src/` is not part of the native build.
 
@@ -9,9 +11,34 @@ The native app uses C++17 and JUCE 8.0.15. Its source is in `tandem-native/`. Th
 Open the **PROJECT DATA** tab in the dock. It combines a Studio One-style Song Information form with Sonar-style project notes.
 
 - **SONG INFORMATION** edits title, artist, album, genre, year, key and copyright. The track, item, marker and length totals update with the song.
-- **PROJECT NOTES** has two tabs: **NOTES** and **LYRICS**. Both save with the project.
+- **PROJECT NOTES** has two tabs: **NOTES** and **LYRICS**. Both save with the project. ReaScripts can read and write notes with `reaper.GetSetProjectNotes`.
 - **MUSICBRAINZ MATCH** searches the public MusicBrainz database for a song (recording) or an album (release). Select a result and press **USE MATCH** to fill Artist, Album, Year and Genre and save the MusicBrainz ID and link. A song match also fills Title; an album match keeps the current title. **OPEN** opens the result on musicbrainz.org.
 - MusicBrainz search needs network access and the system `curl` command. Tandem sends a descriptive User-Agent and one request at a time.
+
+## ReaScripts and REAPER add-ons
+
+Open the **SCRIPTS** tab in the dock. Tandem runs Lua ReaScripts with a REAPER-compatible `reaper.*` API and the legacy `RPR_*` names. It also scans REAPER's Scripts folder and installs Lua packages from ReaPack repositories.
+
+### Scripts
+
+- Tandem embeds Lua 5.4.7 (MIT license) in `tandem-native/ThirdParty/lua`.
+- Tandem scripts live in `Documents/Tandem/Scripts` (`~/Documents/Tandem/Scripts` on Linux and macOS, `%USERPROFILE%\Documents\Tandem\Scripts` on Windows). Use **INSTALL...** to copy a `.lua` file there, or **OPEN FOLDER** to manage files yourself.
+- Tandem also scans the REAPER resource folder: `~/.config/REAPER/Scripts` on Linux, `~/Library/Application Support/REAPER/Scripts` on macOS and `%APPDATA%\REAPER\Scripts` on Windows. Set `TANDEM_REAPER_PATH` or `REAPER_RESOURCE_PATH` to use another resource folder.
+- Select a script and press **RUN SCRIPT**. Console output and errors appear in the panel. `reaper.ShowConsoleMsg` and `print` write to it.
+- Scripts can read and change tracks, items, takes, MIDI notes, markers, loop points, tempo, transport and project or track ext state. Changes are saved with the session and can be undone.
+- `reaper.APIExists` returns false for functions Tandem does not implement. Unsupported calls are absent, so a script fails with a clear Lua error instead of silently doing nothing.
+
+### ReaPack add-ons
+
+- Open **REAPACK** in the SCRIPTS tab, press **ADD REPOSITORY...**, and enter a ReaPack `index.xml` URL or a local path.
+- Tandem lists every package. It installs `type="script"` packages that use Lua, including extra `<source file="...">` files next to the main script. Installed files go to `Documents/Tandem/Scripts/Add-ons/<repository>/<category>/<script>/`.
+- JSFX effects, themes, language packs, EEL2/Python scripts and compiled REAPER extensions (such as SWS) are listed but cannot be installed or run. Tandem shows the reason in the panel.
+
+### Limits
+
+- Only Lua ReaScripts run. There is no JSFX/EEL2 engine, no theme loader and no native REAPER extension ABI.
+- The API is a subset. FX, chunk, time-selection, recording and save-as APIs are not available. Tandem supports up to 16 tracks, markers but not regions, and quarter-note beats with 960 PPQ.
+- Remote repository downloads use the system `curl` command.
 
 ## Requirements
 
@@ -86,6 +113,12 @@ To run a headless render check:
 
 ```sh
 ./tandem-native/build/Tandem_artefacts/Release/Tandem --selftest
+```
+
+To check ReaScript and ReaPack support:
+
+```sh
+./tandem-native/build/Tandem_artefacts/Release/Tandem --scripttest
 ```
 
 ### Windows

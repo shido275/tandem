@@ -599,7 +599,9 @@ void InspectorPanel::paint(juce::Graphics& g)
 
     // Voice.
     section(layout.voiceTop, "VOICE",
-            selected->instrument.equalsIgnoreCase("Audio") ? "INPUT" : "SYNTH");
+            selected->instrument.equalsIgnoreCase("Audio")
+                ? "INPUT"
+                : (selected->instrumentPlugin != nullptr ? "PLUG-IN" : "SYNTH"));
 
     if (selected->instrument.equalsIgnoreCase("Audio"))
     {
@@ -652,9 +654,13 @@ void InspectorPanel::paint(juce::Graphics& g)
         g.fillRoundedRectangle(layout.instrument.toFloat(), 4.0f);
         g.setColour(juce::Colour(0xff2a323c));
         g.drawRoundedRectangle(layout.instrument.toFloat(), 4.0f, 1.0f);
-        g.setColour(juce::Colour(0xffb0bbc6));
+        const bool hosted = selected->instrumentPlugin != nullptr;
+        const auto instrumentText = hosted && selected->instrumentPluginName.isNotEmpty()
+                                        ? selected->instrumentPluginName
+                                        : presetLabel(selected->instrument);
+        g.setColour(hosted ? Colour::accent : juce::Colour(0xffb0bbc6));
         g.setFont(ui::mono(7.0f));
-        g.drawText(presetLabel(selected->instrument), layout.instrument.reduced(8, 0),
+        g.drawText(instrumentText, layout.instrument.reduced(8, 0),
                    juce::Justification::centredLeft, true);
         ui::drawIcon(g, Icon::chevronDown,
                      juce::Rectangle<float>(static_cast<float>(layout.instrument.getRight() - 17),
@@ -735,8 +741,10 @@ void InspectorPanel::paint(juce::Graphics& g)
     };
 
     const RouteRow routes[4] = {
-        { selected->instrument.equalsIgnoreCase("Audio") ? "INPUT 1" : "SYNTH VOICE", "DRIVE",
-          false },
+        { selected->instrument.equalsIgnoreCase("Audio")
+              ? "INPUT 1"
+              : (selected->instrumentPlugin != nullptr ? "PLUG-IN" : "SYNTH VOICE"),
+          "DRIVE", false },
         { "DRIVE", "EQ / COMP", false },
         { "SEND A", "PLATE REVERB", true },
         { "SEND B", "TAPE DELAY", true }
@@ -924,7 +932,8 @@ void InspectorPanel::nudgeInstrument(int direction)
 {
     auto* selected = track();
 
-    if (selected == nullptr || selected->instrument.equalsIgnoreCase("Audio"))
+    if (selected == nullptr || selected->instrument.equalsIgnoreCase("Audio")
+        || selected->instrumentPlugin != nullptr)
         return;
 
     int current = 2;
@@ -1021,6 +1030,14 @@ void InspectorPanel::mouseDown(const juce::MouseEvent& event)
 
     if (inside(layout.instrument))
     {
+        if (selected->instrumentPlugin != nullptr)
+        {
+            if (onPluginRequested)
+                onPluginRequested(getTrackIndex());
+
+            return;
+        }
+
         if (event.mods.isPopupMenu())
         {
             juce::PopupMenu menu;

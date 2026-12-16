@@ -1,4 +1,6 @@
 #include "ProjectIO.h"
+#include "ProjectImport.h"
+#include "PluginHost.h"
 
 namespace tandem
 {
@@ -102,6 +104,70 @@ juce::var modRackToVar(const ModRack& rack)
     return juce::var(object);
 }
 
+juce::var stringMapToVar(const std::map<juce::String, juce::String>& map)
+{
+    juce::Array<juce::var> array;
+
+    for (const auto& entry : map)
+    {
+        auto* object = new juce::DynamicObject();
+        object->setProperty("key", entry.first);
+        object->setProperty("value", entry.second);
+        array.add(juce::var(object));
+    }
+
+    return array;
+}
+
+void readStringMap(const juce::var& value, std::map<juce::String, juce::String>& map)
+{
+    map.clear();
+
+    if (auto* array = value.getArray())
+        for (const auto& item : *array)
+            if (auto* object = item.getDynamicObject())
+            {
+                const auto key = object->getProperty("key").toString();
+
+                if (key.isNotEmpty())
+                    map[key] = object->getProperty("value").toString();
+            }
+}
+
+juce::var extStateToVar(const std::map<juce::String, std::map<juce::String, juce::String>>& extState)
+{
+    juce::Array<juce::var> array;
+
+    for (const auto& section : extState)
+        for (const auto& entry : section.second)
+        {
+            auto* object = new juce::DynamicObject();
+            object->setProperty("section", section.first);
+            object->setProperty("key", entry.first);
+            object->setProperty("value", entry.second);
+            array.add(juce::var(object));
+        }
+
+    return array;
+}
+
+void readExtState(const juce::var& value,
+                  std::map<juce::String, std::map<juce::String, juce::String>>& extState)
+{
+    extState.clear();
+
+    if (auto* array = value.getArray())
+        for (const auto& item : *array)
+            if (auto* object = item.getDynamicObject())
+            {
+                const auto section = object->getProperty("section").toString();
+                const auto key = object->getProperty("key").toString();
+
+                if (section.isNotEmpty() && key.isNotEmpty())
+                    extState[section][key] = object->getProperty("value").toString();
+            }
+}
+
 void readModRack(const juce::var& value, ModRack& rack)
 {
     rack = ModRack();
@@ -193,6 +259,8 @@ juce::var toVar(const Project& project)
     root->setProperty("loopEnabled", project.loopEnabled.load());
     root->setProperty("loopStart", project.loopStart.load());
     root->setProperty("loopEnd", project.loopEnd.load());
+    root->setProperty("timeSelStart", project.timeSelStart.load());
+    root->setProperty("timeSelEnd", project.timeSelEnd.load());
     root->setProperty("snap", project.snap.load());
     root->setProperty("clickSound", project.clickSound.load());
     root->setProperty("masterGain", project.masterGain.load());
@@ -215,10 +283,12 @@ juce::var toVar(const Project& project)
         auto* object = new juce::DynamicObject();
         object->setProperty("name", marker.name);
         object->setProperty("beat", marker.beat);
+        object->setProperty("id", marker.id);
         markers.add(juce::var(object));
     }
 
     root->setProperty("markers", markers);
+    root->setProperty("extState", extStateToVar(project.extState));
 
     juce::Array<juce::var> tracks;
 
@@ -242,7 +312,22 @@ juce::var toVar(const Project& project)
         object->setProperty("compressor", track->compressor.load());
         object->setProperty("delaySend", track->delaySend.load());
         object->setProperty("pluginPath", track->pluginPath);
+        object->setProperty("pluginIdentifier", track->pluginIdentifier);
+        object->setProperty("pluginName", track->pluginName);
+        object->setProperty("pluginAra", track->pluginAra);
+        object->setProperty("pluginState",
+                            track->plugin != nullptr ? PluginHost::captureState(*track->plugin)
+                                                     : track->pluginState);
+        object->setProperty("instrumentPluginPath", track->instrumentPluginPath);
+        object->setProperty("instrumentPluginIdentifier", track->instrumentPluginIdentifier);
+        object->setProperty("instrumentPluginName", track->instrumentPluginName);
+        object->setProperty("instrumentPluginAra", track->instrumentPluginAra);
+        object->setProperty("instrumentPluginState",
+                            track->instrumentPlugin != nullptr
+                                ? PluginHost::captureState(*track->instrumentPlugin)
+                                : track->instrumentPluginState);
         object->setProperty("modRack", modRackToVar(track->modRack));
+        object->setProperty("extState", stringMapToVar(track->extState));
 
         juce::Array<juce::var> volumePoints;
         for (const auto& point : track->volumeAutomation)
@@ -259,6 +344,7 @@ juce::var toVar(const Project& project)
         for (const auto& clip : track->clips)
         {
             auto* clipObject = new juce::DynamicObject();
+            clipObject->setProperty("id", clip.id);
             clipObject->setProperty("name", clip.name);
             clipObject->setProperty("start", clip.start);
             clipObject->setProperty("length", clip.length);
@@ -266,6 +352,7 @@ juce::var toVar(const Project& project)
             clipObject->setProperty("gain", clip.gain);
             clipObject->setProperty("fadeIn", clip.fadeIn);
             clipObject->setProperty("fadeOut", clip.fadeOut);
+            clipObject->setProperty("snapOffset", clip.snapOffset);
             clipObject->setProperty("audioFile", clip.audioFile.getFullPathName());
             clipObject->setProperty("audioSampleRate", clip.audioSampleRate);
             clipObject->setProperty("notes", notesToVar(clip.notes));
@@ -309,6 +396,12 @@ bool applyJson(Project& project, const juce::String& json, juce::String& error)
         if (root->hasProperty("loopEnd"))
             project.loopEnd.store(static_cast<double>(root->getProperty("loopEnd")));
 
+        if (root->hasProperty("timeSelStart"))
+            project.timeSelStart.store(static_cast<double>(root->getProperty("timeSelStart")));
+
+        if (root->hasProperty("timeSelEnd"))
+            project.timeSelEnd.store(static_cast<double>(root->getProperty("timeSelEnd")));
+
         if (root->hasProperty("snap"))
             project.snap.store(static_cast<double>(root->getProperty("snap")));
         project.clickSound.store(static_cast<int>(root->getProperty("clickSound")));
@@ -326,13 +419,26 @@ bool applyJson(Project& project, const juce::String& json, juce::String& error)
         project.metadata.musicBrainzType = root->getProperty("musicBrainzType").toString();
         project.metadata.musicBrainzUrl = root->getProperty("musicBrainzUrl").toString();
 
+        readExtState(root->getProperty("extState"), project.extState);
         project.markers.clear();
         if (auto* markers = root->getProperty("markers").getArray())
             for (const auto& item : *markers)
                 if (auto* marker = item.getDynamicObject())
-                    project.markers.push_back(
-                        { marker->getProperty("name").toString(),
-                          static_cast<double>(marker->getProperty("beat")) });
+                {
+                    Marker loadedMarker { marker->getProperty("name").toString(),
+                                          static_cast<double>(marker->getProperty("beat")) };
+
+                    if (marker->hasProperty("id"))
+                    {
+                        const int id = static_cast<int>(marker->getProperty("id"));
+
+                        if (id >= 0)
+                            loadedMarker.id = id;
+                    }
+
+                    project.markers.push_back(std::move(loadedMarker));
+                }
+        project.ensureMarkerIds();
 
         std::vector<std::unique_ptr<Track>> rebuilt;
 
@@ -368,11 +474,28 @@ bool applyJson(Project& project, const juce::String& json, juce::String& error)
                 readFloat("compressor", track->compressor);
                 readFloat("delaySend", track->delaySend);
                 track->pluginPath = object->getProperty("pluginPath").toString();
+                track->pluginIdentifier = object->getProperty("pluginIdentifier").toString();
+                track->pluginName = object->getProperty("pluginName").toString();
+                track->pluginState = object->getProperty("pluginState").toString();
+                track->pluginAra = static_cast<bool>(object->getProperty("pluginAra"));
+                track->instrumentPluginPath =
+                    object->getProperty("instrumentPluginPath").toString();
+                track->instrumentPluginIdentifier =
+                    object->getProperty("instrumentPluginIdentifier").toString();
+                track->instrumentPluginName =
+                    object->getProperty("instrumentPluginName").toString();
+                track->instrumentPluginState =
+                    object->getProperty("instrumentPluginState").toString();
+                track->instrumentPluginAra =
+                    static_cast<bool>(object->getProperty("instrumentPluginAra"));
                 readPoints(object->getProperty("volumeAutomation"), track->volumeAutomation);
                 readPoints(object->getProperty("panAutomation"), track->panAutomation);
 
                 if (object->hasProperty("modRack"))
                     readModRack(object->getProperty("modRack"), track->modRack);
+
+                if (object->hasProperty("extState"))
+                    readStringMap(object->getProperty("extState"), track->extState);
 
                 if (auto* clips = object->getProperty("clips").getArray())
                 {
@@ -384,6 +507,7 @@ bool applyJson(Project& project, const juce::String& json, juce::String& error)
                             continue;
 
                         Clip clip;
+                        clip.id = clipObject->getProperty("id").toString();
                         clip.name = clipObject->getProperty("name").toString();
                         clip.start = static_cast<double>(clipObject->getProperty("start"));
                         clip.length = static_cast<double>(clipObject->getProperty("length"));
@@ -395,6 +519,8 @@ bool applyJson(Project& project, const juce::String& json, juce::String& error)
                             clip.fadeIn = static_cast<double>(clipObject->getProperty("fadeIn"));
                         if (clipObject->hasProperty("fadeOut"))
                             clip.fadeOut = static_cast<double>(clipObject->getProperty("fadeOut"));
+                        if (clipObject->hasProperty("snapOffset"))
+                            clip.snapOffset = static_cast<double>(clipObject->getProperty("snapOffset"));
                         readNotes(clipObject->getProperty("notes"), clip.notes);
 
                         const auto audioPath = clipObject->getProperty("audioFile").toString();
@@ -409,6 +535,9 @@ bool applyJson(Project& project, const juce::String& json, juce::String& error)
                             if (clip.audioSampleRate <= 0.0)
                                 clip.audioSampleRate = 44100.0;
                         }
+
+                        if (clip.id.isEmpty())
+                            clip.id = "clip-" + juce::Uuid().toString();
 
                         track->clips.push_back(std::move(clip));
                     }
@@ -460,6 +589,9 @@ bool load(Project& project, const juce::File& file, juce::String& error)
         error = "The project file does not exist.";
         return false;
     }
+
+    if (ProjectImport::isSupported(file))
+        return ProjectImport::load(project, file, error);
 
     if (!applyJson(project, file.loadFileAsString(), error))
         return false;

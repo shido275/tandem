@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "AraPluginInstance.h"
 #include "ProjectIO.h"
 
 namespace tandem
@@ -149,8 +150,17 @@ void AudioEngine::shutdown()
 
 void AudioEngine::preparePlugins()
 {
+    instrumentCursorValid.fill(false);
+
     for (auto& track : project.tracks)
     {
+        if (track->instrumentPlugin != nullptr)
+        {
+            track->instrumentPlugin->releaseResources();
+            track->instrumentPlugin->setRateAndBufferSizeDetails(currentSampleRate, currentBlockSize);
+            track->instrumentPlugin->prepareToPlay(currentSampleRate, currentBlockSize);
+        }
+
         if (track->plugin != nullptr)
         {
             track->plugin->releaseResources();
@@ -191,6 +201,8 @@ void AudioEngine::seek(double beat)
     previousBeat = target;
     clickTime = -1.0;
 
+    instrumentCursorValid.fill(false);
+
     for (int index = 0; index < maxTracks; ++index)
     {
         lowpassState[index][0] = 0.0f;
@@ -205,6 +217,7 @@ void AudioEngine::rewind()
 
 void AudioEngine::resetPlaybackState()
 {
+    instrumentCursorValid.fill(false);
     clickTime = -1.0;
     previousBeat = positionBeats.load() - 0.001;
     masterGainState = project.masterGain.load();
@@ -334,6 +347,89 @@ void AudioEngine::audioDeviceStopped()
 {
 }
 
+void AudioEngine::scheduleInstrumentMidi(int trackIndex, Track& track, double beatAtStart,
+                                         double beatsPerSample, int numSamples, bool running)
+{
+    auto& midi = instrumentMidi[static_cast<size_t>(trackIndex)];
+    midi.clear();
+
+    if (track.instrumentPlugin == nullptr || numSamples <= 0 || beatsPerSample <= 0.0)
+        return;
+
+    if (!running)
+    {
+        // Release any held notes when playback stops.
+        if (instrumentCursorValid[static_cast<size_t>(trackIndex)])
+        {
+            midi.addEvent(juce::MidiMessage::allNotesOff(1), 0);
+            midi.addEvent(juce::MidiMessage::allSoundOff(1), 0);
+            instrumentCursorValid[static_cast<size_t>(trackIndex)] = false;
+        }
+
+        return;
+    }
+
+    const double beatAtEnd = beatAtStart + numSamples * beatsPerSample;
+    const size_t slot = static_cast<size_t>(trackIndex);
+    const bool continuous = instrumentCursorValid[slot]
+                            && std::abs(instrumentCursorBeat[slot] - beatAtStart)
+                                   < beatsPerSample * 0.05;
+
+    auto offsetForBeat = [&](double beat)
+    {
+        const double position = (beat - beatAtStart) / beatsPerSample;
+        return juce::jlimit(0, numSamples - 1,
+                            static_cast<int>(std::ceil(position - 1.0e-7)));
+    };
+
+    if (!continuous)
+    {
+        midi.addEvent(juce::MidiMessage::allNotesOff(1), 0);
+        midi.addEvent(juce::MidiMessage::allSoundOff(1), 0);
+    }
+
+    for (const auto& clip : track.clips)
+    {
+        if (clip.isAudio())
+            continue;
+
+        for (const auto& note : clip.notes)
+        {
+            const double noteStart = note.start;
+            const double noteEnd = note.start + note.length;
+
+            if (noteEnd <= beatAtStart || noteStart >= beatAtEnd)
+                continue;
+
+            const int pitch = juce::jlimit(0, 127, note.pitch);
+            const float velocity = juce::jlimit(0.0f, 1.0f, note.velocity);
+
+            if (noteStart >= beatAtStart && noteStart < beatAtEnd)
+            {
+                midi.addEvent(juce::MidiMessage::noteOn(1, pitch, velocity), offsetForBeat(noteStart));
+            }
+            else if (!continuous && noteStart < beatAtStart)
+            {
+                // Start a note that is already sounding at the play position.
+                midi.addEvent(juce::MidiMessage::noteOn(1, pitch, velocity), 0);
+            }
+
+            if (noteEnd > beatAtStart && noteEnd <= beatAtEnd)
+            {
+                int endOffset = offsetForBeat(noteEnd);
+
+                if (noteStart >= beatAtStart)
+                    endOffset = juce::jmax(endOffset, offsetForBeat(noteStart));
+
+                midi.addEvent(juce::MidiMessage::noteOff(1, pitch, 0.0f), endOffset);
+            }
+        }
+    }
+
+    instrumentCursorValid[slot] = true;
+    instrumentCursorBeat[slot] = beatAtEnd;
+}
+
 void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChannelData,
                                                    int numInputChannels,
                                                    float* const* outputChannelData,
@@ -372,6 +468,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
     const float clickLevel = project.metronomeLevel.load();
     const int clickSound = project.clickSound.load();
     const int trackCount = juce::jmin(static_cast<int>(project.tracks.size()), maxTracks);
+    bool araRendered[maxTracks] {};
 
     if (numSamples > trackBuffers[0].getNumSamples())
         return;
@@ -399,6 +496,10 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
     for (int index = 0; index < trackCount; ++index)
     {
         auto& track = *project.tracks[static_cast<size_t>(index)];
+        const bool hasAraEffect = dynamic_cast<AraPluginInstance*>(track.plugin.get()) != nullptr;
+        const bool hasAraInstrument =
+            dynamic_cast<AraPluginInstance*>(track.instrumentPlugin.get()) != nullptr;
+        araRendered[index] = hasAraEffect || hasAraInstrument;
         const float baseGain = track.gain.load();
         const float basePan = track.pan.load();
 
@@ -460,9 +561,14 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
         panStart[index] = static_cast<float>(angleStart);
         panEnd[index] = static_cast<float>(angleEnd);
 
+        if (track.instrumentPlugin != nullptr && !hasAraInstrument)
+            scheduleInstrumentMidi(index, track, beatAtStart, beatsPerSample, numSamples, running);
+
         if (running)
         {
             const int type = instrumentIndex(track.instrument);
+            const bool hostedInstrument = track.instrumentPlugin != nullptr
+                                          && !track.instrument.equalsIgnoreCase("Audio");
 
             for (const auto& clip : track.clips)
             {
@@ -472,11 +578,16 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
 
                 if (clip.isAudio())
                 {
-                    if (clip.audioBuffer != nullptr && activeAudioCount < 64)
+                    // ARA plug-ins render their audio clips themselves.
+                    if (!araRendered[index] && !hostedInstrument && clip.audioBuffer != nullptr
+                        && activeAudioCount < 64)
                         activeAudio[activeAudioCount++] = { &clip, index };
                 }
                 else
                 {
+                    if (hostedInstrument)
+                        continue;
+
                     for (const auto& note : clip.notes)
                     {
                         const double noteEnd = note.start + note.length;
@@ -498,6 +609,52 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
                 }
             }
         }
+    }
+
+    // Hosted instruments render their own output from the scheduled MIDI events.
+    for (int index = 0; index < trackCount; ++index)
+    {
+        auto& track = *project.tracks[static_cast<size_t>(index)];
+
+        if (track.instrumentPlugin == nullptr || track.instrument.equalsIgnoreCase("Audio")
+            || dynamic_cast<AraPluginInstance*>(track.instrumentPlugin.get()) != nullptr)
+            continue;
+
+        auto& midi = instrumentMidi[static_cast<size_t>(index)];
+
+        if (!running && midi.isEmpty())
+            continue;
+
+        auto& buffer = trackBuffers[static_cast<size_t>(index)];
+        buffer.clear();
+        juce::AudioBuffer<float> view(buffer.getArrayOfWritePointers(), 2, numSamples);
+        track.instrumentPlugin->processBlock(view, midi);
+    }
+
+    // ARA plug-ins render their audio clips (and editor previews) before the fader strip.
+    for (int index = 0; index < trackCount; ++index)
+    {
+        auto& track = *project.tracks[static_cast<size_t>(index)];
+
+        if (!araRendered[index])
+            continue;
+
+        auto* araEffect = dynamic_cast<AraPluginInstance*>(track.plugin.get());
+        auto* araInstrument = dynamic_cast<AraPluginInstance*>(track.instrumentPlugin.get());
+        auto* ara = araEffect != nullptr ? araEffect : araInstrument;
+
+        if (ara == nullptr)
+            continue;
+
+        ara->setTransport(beatAtStart, bpm, project.beatsPerBar.load(), running,
+                          project.loopEnabled.load(), project.loopStart.load(),
+                          project.loopEnd.load(), currentSampleRate);
+
+        auto& buffer = trackBuffers[static_cast<size_t>(index)];
+        buffer.clear();
+        juce::AudioBuffer<float> view(buffer.getArrayOfWritePointers(), 2, numSamples);
+        pluginMidi.clear();
+        ara->processBlock(view, pluginMidi);
     }
 
     float trackPeak[maxTracks] {};
@@ -613,7 +770,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputChan
     {
         auto& track = *project.tracks[static_cast<size_t>(index)];
 
-        if (track.plugin != nullptr)
+        if (track.plugin != nullptr
+            && dynamic_cast<AraPluginInstance*>(track.plugin.get()) == nullptr)
         {
             pluginMidi.clear();
             juce::AudioBuffer<float> view(

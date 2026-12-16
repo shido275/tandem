@@ -81,6 +81,8 @@ private:
 
     void captureInput(const float* const* inputChannelData, int numInputChannels, int numSamples);
     void resetPlaybackState();
+    void scheduleInstrumentMidi(int trackIndex, Track& track, double beatAtStart,
+                                double beatsPerSample, int numSamples, bool running);
 
     Project& project;
     juce::AudioDeviceManager deviceManager;
@@ -105,6 +107,9 @@ private:
 
     std::array<juce::AudioBuffer<float>, maxTracks> trackBuffers;
     juce::MidiBuffer pluginMidi;
+    std::array<juce::MidiBuffer, maxTracks> instrumentMidi;
+    std::array<bool, maxTracks> instrumentCursorValid {};
+    std::array<double, maxTracks> instrumentCursorBeat {};
 
     std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> recordWriter;
     juce::TimeSliceThread recordThread { "Tandem recorder" };

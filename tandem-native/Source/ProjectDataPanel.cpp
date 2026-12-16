@@ -794,8 +794,9 @@ struct ProjectDataPanel::Impl
 
         g.setFont(ui::mono(6.3f));
         g.setColour(Colour::dim);
-        g.drawText("Saved with project", layout.notesFooter,
-                   juce::Justification::centredLeft, true);
+        g.drawText("Saved with project" + juce::String::fromUTF8("  \xc2\xb7  ")
+                       + "ReaScript: GetSetProjectNotes",
+                   layout.notesFooter, juce::Justification::centredLeft, true);
     }
 
     void paintMatch(juce::Graphics& g, const Layout& layout) const
