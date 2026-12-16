@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       codephrase:
-        description: 'Type the release codephrase to build and publish a release'
+        description: 'Type the release codephrase (giv it) to build and publish a release'
         required: true
         default: ''
         type: string
@@ -14,6 +14,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   prepare:
@@ -25,6 +29,8 @@ jobs:
       tag: ${{ steps.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Check codephrase
         id: check
@@ -32,25 +38,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           INPUT_CODEPHRASE: ${{ inputs.codephrase }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            phrase="$(printf '%s' "$INPUT_CODEPHRASE" | tr '[:upper:]' '[:lower:]' | tr -s '[:space:]' ' ' | sed 's/^ //;s/ $//')"
-            if [ "$phrase" = "giv it it" ]; then
-              echo "should_build=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "should_build=false" >> "$GITHUB_OUTPUT"
-              echo "Codephrase did not match. Release was not built."
-            fi
-          else
-            message="$(printf '%s' "$COMMIT_MESSAGE" | tr '[:upper:]' '[:lower:]' | tr '\n' ' ' | tr -s '[:space:]' ' ')"
-            if [[ "$message" == *"giv it it"* ]]; then
-              echo "should_build=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "should_build=false" >> "$GITHUB_OUTPUT"
-              echo "Commit message does not contain the release codephrase. Release was not built."
-            fi
-          fi
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: bash .github/scripts/check-release-codephrase.sh
 
       - name: Compute release metadata
         id: meta
@@ -108,6 +98,7 @@ jobs:
               tandem-native/build tandem-native/dist
         env:
           APPIMAGETOOL: ${{ github.workspace }}/tools/pack/appimagetool.AppImage
+          TANDEM_VERSION: ${{ needs.prepare.outputs.version }}
 
       - uses: actions/upload-artifact@v4
         with:
@@ -149,6 +140,8 @@ jobs:
           cmake --build tandem-native/build -j 4
 
       - name: Build Flatpak
+        env:
+          TANDEM_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           TANDEM_LIB_DIR=/usr/lib/x86_64-linux-gnu \
             bash tandem-native/packaging/linux/build-flatpak.sh \
@@ -201,8 +194,7 @@ jobs:
       - name: Configure
         run: |
           cmake -S tandem-native -B tandem-native/build -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 \
-            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
 
       - name: Build
         run: cmake --build tandem-native/build --config Release -j 4
@@ -226,7 +218,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
           fetch-depth: 0
 
       - uses: actions/download-artifact@v4

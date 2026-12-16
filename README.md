@@ -162,38 +162,6 @@ The commands create `Tandem-0.1.0-Darwin.dmg` and `Tandem-0.1.0-Darwin.tar.gz` i
 
 The workflow in `.github/workflows/packages.yml` builds the packages on GitHub runners. Windows and macOS packages must be built on their own operating systems, so use this workflow or a matching machine for those formats.
 
-## Create a release with the codephrase
-
-The workflow publishes a new tag and release when it sees the codephrase `giv it it`.
-
-Use one of these two methods:
-
-1. Push a commit to `main` with the codephrase in the commit message:
-
-   ```sh
-   git commit -m "Mix updates giv it it"
-   git push origin main
-   ```
-
-2. Open the repository Actions tab, select **Build packages**, click **Run workflow**, type `giv it it` in the codephrase field, and run it.
-
-If you merge a pull request, put the codephrase in the merge or squash commit message. You can also use method 2 at any time.
-
-The workflow then:
-
-- Reads the app version from `tandem-native/CMakeLists.txt` and the 7-character commit hash.
-- Uses the tag and release name `v<version>-<commit>`, for example `v0.1.0-609dfc4`.
-- Builds the Linux packages, Flatpak, Windows installer and ZIP, and macOS DMG.
-- Names each release file with the commit hash, for example:
-  - `Tandem-609dfc4-Windows.exe`
-  - `Tandem-609dfc4-macOS.dmg`
-  - `Tandem-609dfc4-Linux.deb`
-  - `Tandem-609dfc4-Linux.AppImage`
-- Creates the tag at the built commit and publishes the release. If the release already exists for that commit, it replaces the release files.
-- Generates the release notes, publishes them with the GitHub release, then copies the release list into `docs/data/releases.json` for the landing page.
-
-If the codephrase is missing or wrong, the workflow skips the build and publishes nothing. If the release job cannot create the tag, check that the repository workflow permissions allow read and write access under Settings > Actions > General > Workflow permissions.
-
 ## Landing page and release notes
 
 The static landing page lives in `docs/` and is ready to host with GitHub Pages:
