@@ -1,6 +1,95 @@
 {
   "releases": [
     {
+      "tag": "v0.1.0-376d2b9",
+      "name": "Tandem v0.1.0-376d2b9",
+      "version": "0.1.0",
+      "commit": "376d2b9",
+      "published_at": "2026-12-16T01:27:57Z",
+      "url": "https://github.com/shido275/tandem/releases/tag/v0.1.0-376d2b9",
+      "body": "**Full Changelog**: https://github.com/shido275/tandem/compare/v0.1.0-432c303...v0.1.0-376d2b9\n",
+      "assets": [
+        {
+          "name": "Tandem-376d2b9-Linux.AppImage",
+          "size": 4893176,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-Linux.AppImage",
+          "contentType": "application/vnd.appimage"
+        },
+        {
+          "name": "Tandem-376d2b9-Linux.deb",
+          "size": 2991348,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-Linux.deb",
+          "contentType": "application/x-debian-package"
+        },
+        {
+          "name": "Tandem-376d2b9-Linux.flatpak",
+          "size": 3334856,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-Linux.flatpak",
+          "contentType": "application/vnd.flatpak"
+        },
+        {
+          "name": "Tandem-376d2b9-Linux.pkg.tar.zst",
+          "size": 3024913,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-Linux.pkg.tar.zst",
+          "contentType": "application/zstd"
+        },
+        {
+          "name": "Tandem-376d2b9-Linux.rpm",
+          "size": 2988357,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-Linux.rpm",
+          "contentType": "application/x-rpm"
+        },
+        {
+          "name": "Tandem-376d2b9-Linux.snap",
+          "size": 3629056,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-Linux.snap",
+          "contentType": "application/vnd.snap"
+        },
+        {
+          "name": "Tandem-376d2b9-Linux.tar.bz2",
+          "size": 2829565,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-Linux.tar.bz2",
+          "contentType": "application/x-bzip2"
+        },
+        {
+          "name": "Tandem-376d2b9-Linux.tar.gz",
+          "size": 2989288,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-Linux.tar.gz",
+          "contentType": "application/x-gtar"
+        },
+        {
+          "name": "Tandem-376d2b9-Linux.tar.xz",
+          "size": 2326008,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-Linux.tar.xz",
+          "contentType": "application/x-xz"
+        },
+        {
+          "name": "Tandem-376d2b9-Linux.zip",
+          "size": 2995265,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-Linux.zip",
+          "contentType": "application/zip"
+        },
+        {
+          "name": "Tandem-376d2b9-macOS.dmg",
+          "size": 5499113,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-macOS.dmg",
+          "contentType": "application/x-apple-diskimage"
+        },
+        {
+          "name": "Tandem-376d2b9-Windows.exe",
+          "size": 3129411,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-Windows.exe",
+          "contentType": "application/octet-stream"
+        },
+        {
+          "name": "Tandem-376d2b9-Windows.zip",
+          "size": 3813739,
+          "url": "https://github.com/shido275/tandem/releases/download/v0.1.0-376d2b9/Tandem-376d2b9-Windows.zip",
+          "contentType": "application/zip"
+        }
+      ]
+    },
+    {
       "tag": "v0.1.0-432c303",
       "name": "Tandem v0.1.0-432c303",
       "version": "0.1.0",
