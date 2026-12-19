@@ -134,31 +134,31 @@ void AutomationPanel::notifyChange()
 
 void AutomationPanel::paint(juce::Graphics& g)
 {
-    g.fillAll(juce::Colour(0xff0c0f13));
+    g.fillAll(Colour::well);
 
-    g.setColour(juce::Colour(0xff101419));
+    g.setColour(Colour::panel);
     g.fillRect(0, 0, getWidth(), toolbarHeight);
-    g.setColour(juce::Colour(0xff20262e));
+    g.setColour(Colour::lineSoft);
     g.fillRect(0, toolbarHeight - 1, getWidth(), 1);
 
     auto* track = getTrack();
 
     ui::drawIcon(g, ui::Icon::automation, juce::Rectangle<float>(12.0f, 13.0f, 14.0f, 14.0f),
                  Colour::accent.withAlpha(0.8f), 1.2f);
-    g.setColour(juce::Colour(0xff929da8));
+    g.setColour(Colour::muted);
     g.setFont(ui::mono(7.0f));
     g.drawText("AUTOMATION", 32, 11, 90, 18, juce::Justification::centredLeft, false);
 
     if (track != nullptr)
     {
-        g.setColour(juce::Colour(0xff505c68));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(5.5f));
         g.drawText(track->name.toUpperCase() + " \xc2\xb7 " + juce::String(project.bars.load())
                        + " BARS",
                    96, 11, 150, 18, juce::Justification::centredLeft, true);
     }
 
-    g.setColour(juce::Colour(0xff4d5965));
+    g.setColour(Colour::dim);
     g.setFont(ui::sans(8.5f));
     g.drawText("Click a lane to add points. Drag points to shape the curve. Right-click a point to remove it.",
                250, 11, juce::jmax(0, getWidth() - 560), 18, juce::Justification::centredLeft, true);
@@ -168,40 +168,40 @@ void AutomationPanel::paint(juce::Graphics& g)
     juce::Rectangle<int> snapArea(getWidth() - 196, 10, 74, 21);
     juce::Rectangle<int> mixerArea(getWidth() - 112, 10, 98, 21);
 
-    g.setColour(juce::Colour(0xff12161b));
+    g.setColour(Colour::control);
     g.fillRoundedRectangle(snapArea.toFloat(), 3.0f);
-    g.setColour(snapOn ? Colour::accent.withAlpha(0.28f) : juce::Colour(0xff29323b));
+    g.setColour(snapOn ? Colour::accent.withAlpha(0.28f) : Colour::line);
     g.drawRoundedRectangle(snapArea.toFloat(), 3.0f, 1.0f);
     ui::drawIcon(g, ui::Icon::magnet,
                  juce::Rectangle<float>(static_cast<float>(snapArea.getX() + 7),
                                         static_cast<float>(snapArea.getY() + 5), 11.0f, 11.0f),
-                 snapOn ? Colour::accent : juce::Colour(0xff6f7a86), 1.0f);
-    g.setColour(snapOn ? Colour::accent : juce::Colour(0xff6f7a86));
+                 snapOn ? Colour::accent : Colour::muted, 1.0f);
+    g.setColour(snapOn ? Colour::accent : Colour::muted);
     g.setFont(ui::mono(5.5f));
     g.drawText(snapOn ? "SNAP ON" : "SNAP OFF", snapArea.getX() + 22, snapArea.getY(),
                snapArea.getWidth() - 24, snapArea.getHeight(), juce::Justification::centredLeft,
                false);
 
-    g.setColour(juce::Colour(0xff12161b));
+    g.setColour(Colour::control);
     g.fillRoundedRectangle(mixerArea.toFloat(), 3.0f);
-    g.setColour(juce::Colour(0xff29323b));
+    g.setColour(Colour::line);
     g.drawRoundedRectangle(mixerArea.toFloat(), 3.0f, 1.0f);
     ui::drawIcon(g, ui::Icon::mixer,
                  juce::Rectangle<float>(static_cast<float>(mixerArea.getX() + 8),
                                         static_cast<float>(mixerArea.getY() + 5), 11.0f, 11.0f),
-                 juce::Colour(0xff6f7a86), 1.0f);
-    g.setColour(juce::Colour(0xff6f7a86));
+                 Colour::muted, 1.0f);
+    g.setColour(Colour::muted);
     g.setFont(ui::mono(5.5f));
     g.drawText("MIXER", mixerArea.getX() + 23, mixerArea.getY(), 40, mixerArea.getHeight(),
                juce::Justification::centredLeft, false);
 
     // Ruler row.
-    g.setColour(juce::Colour(0xff0d1115));
+    g.setColour(Colour::well);
     g.fillRect(0, toolbarHeight, getWidth(), laneRulerHeight);
-    g.setColour(juce::Colour(0xff1c222a));
+    g.setColour(Colour::lineSoft);
     g.fillRect(0, toolbarHeight + laneRulerHeight - 1, getWidth(), 1);
     g.fillRect(metaWidth - 1, toolbarHeight, 1, laneRulerHeight);
-    g.setColour(juce::Colour(0xff4e5965));
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(5.3f));
     g.drawText("TRACK / PARAMETER", 12, toolbarHeight + 7, 140, 12,
                juce::Justification::centredLeft, false);
@@ -215,7 +215,7 @@ void AutomationPanel::paint(juce::Graphics& g)
                                           + bar / static_cast<double>(bars) * ruler.getWidth());
         g.setColour(juce::Colours::white.withAlpha(0.1f));
         g.fillRect(x, static_cast<float>(toolbarHeight + 6), 1.0f, static_cast<float>(laneRulerHeight - 12));
-        g.setColour(juce::Colour(0xff52606c));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(5.5f));
         g.drawText(juce::String(bar + 1), static_cast<int>(x) + 4, toolbarHeight + 7, 20, 10,
                    juce::Justification::centredLeft, false);
@@ -234,23 +234,23 @@ void AutomationPanel::paint(juce::Graphics& g)
         const auto& list = pointsFor(lane);
         const bool pan = lane == 1;
 
-        g.setColour(juce::Colour(0xff0f1318));
+        g.setColour(Colour::panel);
         g.fillRect(meta);
-        g.setColour(juce::Colour(0xff20262e));
+        g.setColour(Colour::lineSoft);
         g.fillRect(meta.getRight() - 1, meta.getY(), 1, meta.getHeight());
-        g.setColour(juce::Colour(0xff1c222a));
+        g.setColour(Colour::lineSoft);
         g.fillRect(0, meta.getBottom() - 1, getWidth(), 1);
 
         auto bar = juce::Rectangle<float>(static_cast<float>(meta.getX() + 10),
                                           static_cast<float>(meta.getY() + 16), 3.0f, 21.0f);
-        g.setColour(pan ? ui::accentBlue : Colour::accent);
+        g.setColour(pan ? Colour::selection : Colour::accent);
         g.fillRoundedRectangle(bar, 1.5f);
 
-        g.setColour(juce::Colour(0xffaab5c0));
+        g.setColour(Colour::textSoft);
         g.setFont(ui::mono(6.5f));
         g.drawText(laneNames[lane], meta.getX() + 20, meta.getY() + 14, 90, 12,
                    juce::Justification::centredLeft, false);
-        g.setColour(list.empty() ? juce::Colour(0xff4b5763) : juce::Colour(0xff6f9c92));
+        g.setColour(list.empty() ? Colour::faint : Colour::accent.withAlpha(0.75f));
         g.setFont(ui::mono(4.8f));
         g.drawText((list.empty() ? juce::String("NO POINTS \xc2\xb7 CLICK TO ADD")
                                  : juce::String(list.size()) + " POINTS"),
@@ -259,25 +259,25 @@ void AutomationPanel::paint(juce::Graphics& g)
 
         const auto current = list.empty() ? (pan ? track->pan.load() : track->gain.load())
                                           : list.back().value;
-        g.setColour(juce::Colour(0xff4e5a66));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(4.8f));
         g.drawText("CURRENT", meta.getX() + 20, meta.getY() + 51, 60, 10,
                    juce::Justification::centredLeft, false);
-        g.setColour(juce::Colour(0xff9eabb6));
+        g.setColour(Colour::textSoft);
         g.setFont(ui::mono(6.5f));
         g.drawText(pan ? ui::panLabel(current)
                        : juce::String(juce::roundToInt(current * 100.0f)) + "%",
                    meta.getX() + 70, meta.getY() + 49, 80, 12,
                    juce::Justification::centredRight, false);
 
-        g.setColour(list.empty() ? juce::Colour(0xff3a444f) : juce::Colour(0xff586470));
+        g.setColour(list.empty() ? Colour::faint : Colour::dim);
         g.setFont(ui::mono(4.8f));
         g.drawText("CLEAR", meta.getX() + 20, meta.getBottom() - 22, 50, 12,
                    juce::Justification::centredLeft, false);
 
-        g.setColour(juce::Colour(0xff11161c));
+        g.setColour(Colour::control);
         g.fillRoundedRectangle(graph.toFloat(), 4.0f);
-        g.setColour(juce::Colour(0xff29323c));
+        g.setColour(Colour::line);
         g.drawRoundedRectangle(graph.toFloat(), 4.0f, 1.0f);
 
         for (int step = 1; step < 8; ++step)
@@ -297,7 +297,7 @@ void AutomationPanel::paint(juce::Graphics& g)
 
         if (pan)
         {
-            g.setColour(ui::accentBlue.withAlpha(0.13f));
+            g.setColour(Colour::selection.withAlpha(0.13f));
             g.fillRect(static_cast<float>(graph.getX()),
                        static_cast<float>(graph.getCentreY()), static_cast<float>(graph.getWidth()),
                        1.0f);
@@ -324,7 +324,7 @@ void AutomationPanel::paint(juce::Graphics& g)
 
         if (started)
         {
-            g.setColour(pan ? ui::accentBlue : Colour::accent);
+            g.setColour(pan ? Colour::selection : Colour::accent);
             g.strokePath(path, juce::PathStrokeType(1.5f));
         }
 
@@ -335,11 +335,11 @@ void AutomationPanel::paint(juce::Graphics& g)
             dot.setCentre({ static_cast<float>(xForBeat(lane, point.beat)),
                             yForValue(lane, point.value) });
             const bool selected = lane == selectedLane && index == selectedPoint;
-            g.setColour(juce::Colour(0xff1c2a2a));
+            g.setColour(Colour::lineSoft);
             g.fillEllipse(dot);
-            g.setColour(selected ? juce::Colours::white : juce::Colour(0xffd6e5e1));
+            g.setColour(selected ? juce::Colours::white : Colour::text);
             g.drawEllipse(dot, selected ? 1.6f : 1.0f);
-            g.setColour(pan ? ui::accentBlue : Colour::accent);
+            g.setColour(pan ? Colour::selection : Colour::accent);
             g.fillEllipse(dot.reduced(4.0f));
         }
 

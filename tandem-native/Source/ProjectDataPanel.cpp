@@ -223,7 +223,7 @@ struct ProjectDataPanel::Impl
     {
         editor.setMultiLine(multiLine, multiLine);
         editor.setFont(ui::sans(11.5f));
-        editor.setColour(juce::TextEditor::backgroundColourId, juce::Colour(0xff0d1217));
+        editor.setColour(juce::TextEditor::backgroundColourId, Colour::well);
         editor.setColour(juce::TextEditor::outlineColourId, Colour::line);
         editor.setColour(juce::TextEditor::focusedOutlineColourId, Colour::accent.withAlpha(0.65f));
     }
@@ -804,7 +804,7 @@ struct ProjectDataPanel::Impl
         drawCard(g, layout.matchCard, "MUSICBRAINZ MATCH", layout.matchHeader);
 
         const auto list = layout.resultsArea;
-        g.setColour(juce::Colour(0xff0d1217));
+        g.setColour(Colour::well);
         g.fillRoundedRectangle(list.toFloat(), 4.0f);
         g.setColour(Colour::lineSoft);
         g.drawRoundedRectangle(list.toFloat(), 4.0f, 1.0f);

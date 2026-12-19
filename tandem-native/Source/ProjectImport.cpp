@@ -1,5 +1,6 @@
 #include "ProjectImport.h"
 #include "ProjectIO.h"
+#include "Theme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -42,11 +43,6 @@ uint32_t le32(const uint8_t* p)
 {
     return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8)
            | (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
-}
-
-uint64_t le64(const uint8_t* p)
-{
-    return static_cast<uint64_t>(le32(p)) | (static_cast<uint64_t>(le32(p + 4)) << 32);
 }
 
 uint16_t be16(const uint8_t* p)
@@ -197,9 +193,7 @@ juce::Colour parseColour(const juce::String& text, juce::Colour fallback)
 
 juce::Colour paletteColour(int index)
 {
-    static const uint32_t colours[] = { 0xfff0a35f, 0xff68c9a6, 0xff7ea2ff, 0xffb18cf2,
-                                        0xfff37996, 0xff93a0ad, 0xffe6c15c, 0xff6cc5e8 };
-    return juce::Colour(colours[static_cast<size_t>(index) % (sizeof(colours) / sizeof(colours[0]))]);
+    return Colour::trackPalette[static_cast<size_t>(index) % Colour::trackPaletteSize];
 }
 
 void resetProjectForImport(Project& project, const juce::File& file, const juce::String& fallbackName)
@@ -3904,8 +3898,396 @@ bool importCakewalkWrk(Project& project, const juce::File& file, const juce::Mem
 }
 
 //==============================================================================
-// Cakewalk Sonar .cwp (best-effort track import)
+// Cakewalk Sonar .cwp (tracks, MIDI clips, notes, tempo and meter maps)
 //==============================================================================
+
+constexpr double kCwpTicksPerBeat = 960.0;
+constexpr uint32_t kCwpTrack = 0x10030000u;
+constexpr uint32_t kCwpTrackProps = 0x100b0000u;
+constexpr uint32_t kCwpTrackPropsGroup = 0x100b0005u;
+constexpr uint32_t kCwpClip = 0x10100000u;
+constexpr uint32_t kCwpMeterMap = 0x100d0000u;
+constexpr uint32_t kCwpTempoMap = 0x10120002u;
+constexpr uint32_t kCwpTempoMapOld = 0x10120000u;
+constexpr uint32_t kCwpMaxEvents = 1000000u;
+constexpr size_t kCwpMaxChunks = 200000u;
+
+struct CwpChunk
+{
+    size_t position = 0;
+    uint32_t size = 0;
+};
+
+struct CwpChunks
+{
+    std::vector<CwpChunk> tracks;
+    std::vector<CwpChunk> trackProperties;
+    std::vector<CwpChunk> trackPropertyGroups;
+    std::vector<CwpChunk> clips;
+    std::vector<CwpChunk> meters;
+    std::vector<CwpChunk> tempos;
+    std::vector<CwpChunk> oldTempos;
+    bool damaged = false;
+};
+
+juce::String cwpDecodeText(const uint8_t* data, size_t length)
+{
+    static const juce::juce_wchar extra[] = {
+        0x20ac, 0xfffd, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021,
+        0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0xfffd, 0x017d, 0xfffd,
+        0xfffd, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+        0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0xfffd, 0x017e, 0x0178
+    };
+    juce::String result;
+
+    for (size_t i = 0; i < length; ++i)
+    {
+        const uint8_t c = data[i];
+
+        if (c == 0)
+            continue;
+
+        if (c < 0x80)
+        {
+            result << static_cast<char>(c);
+        }
+        else
+        {
+            const juce::juce_wchar code = c < 0xa0 ? extra[c - 0x80]
+                                                     : static_cast<juce::juce_wchar>(c);
+            result += juce::String::charToString(code);
+        }
+    }
+
+    return result;
+}
+
+bool readCwpCString(const uint8_t* bytes, size_t size, size_t position, juce::String& text,
+                    size_t& nextPosition)
+{
+    if (!inRange(size, position, 4))
+        return false;
+
+    const uint32_t length = le32(bytes + position);
+
+    if (length < 1 || length > 4096 || !inRange(size, position + 4, length))
+        return false;
+
+    const uint8_t* raw = bytes + position + 4;
+
+    if (raw[length - 1] != 0)
+        return false;
+
+    for (size_t i = 0; i + 1 < length; ++i)
+    {
+        const uint8_t c = raw[i];
+
+        if (c < 0x20 && c != 9 && c != 10 && c != 13)
+            return false;
+    }
+
+    text = cwpDecodeText(raw, length - 1);
+    nextPosition = position + 4 + length;
+    return true;
+}
+
+CwpChunks collectCwpChunks(const uint8_t* bytes, size_t size)
+{
+    CwpChunks chunks;
+    size_t chunkCount = 0;
+    size_t maxValidEnd = 0;
+
+    for (size_t position = 0; position + 12 <= size; ++position)
+    {
+        if (bytes[position + 4] != 0 || bytes[position + 5] != 0 || bytes[position + 6] != 0
+            || bytes[position + 7] != 0)
+            continue;
+
+        const uint32_t id = le32(bytes + position + 8);
+
+        if (id != kCwpTrack && id != kCwpTrackProps && id != kCwpTrackPropsGroup
+            && id != kCwpClip && id != kCwpMeterMap && id != kCwpTempoMap
+            && id != kCwpTempoMapOld)
+            continue;
+
+        const uint32_t chunkSize = le32(bytes + position);
+
+        if (chunkSize < 12 || !inRange(size, position, chunkSize))
+        {
+            // Ignore matching byte patterns inside a complete chunk; a header
+            // that starts after every complete chunk is a truncated chunk.
+            if (position >= maxValidEnd)
+                chunks.damaged = true;
+            continue;
+        }
+
+        if (chunkCount >= kCwpMaxChunks)
+            break;
+
+        maxValidEnd = juce::jmax(maxValidEnd, position + chunkSize);
+        const CwpChunk chunk { position, chunkSize };
+
+        switch (id)
+        {
+            case kCwpTrack: chunks.tracks.push_back(chunk); break;
+            case kCwpTrackProps: chunks.trackProperties.push_back(chunk); break;
+            case kCwpTrackPropsGroup: chunks.trackPropertyGroups.push_back(chunk); break;
+            case kCwpClip: chunks.clips.push_back(chunk); break;
+            case kCwpMeterMap: chunks.meters.push_back(chunk); break;
+            case kCwpTempoMap: chunks.tempos.push_back(chunk); break;
+            case kCwpTempoMapOld: chunks.oldTempos.push_back(chunk); break;
+            default: break;
+        }
+
+        ++chunkCount;
+    }
+
+    return chunks;
+}
+
+struct CwpProjectInfo
+{
+    uint32_t timebase = 0;
+    juce::String title;
+    juce::String author;
+    juce::String copyright;
+    juce::String comments;
+};
+
+bool isCwpTimebase(uint32_t value)
+{
+    static const uint32_t values[] = { 48, 72, 96, 120, 144, 168, 192,
+                                       216, 240, 384, 480, 960 };
+
+    for (const auto candidate : values)
+        if (candidate == value)
+            return true;
+
+    return false;
+}
+
+CwpProjectInfo parseCwpInfo(const uint8_t* bytes, size_t size)
+{
+    CwpProjectInfo info;
+
+    for (size_t i = 0; i + 4 <= size; ++i)
+    {
+        const uint32_t timebase = le32(bytes + i);
+
+        if (!isCwpTimebase(timebase) || i + 24 > size)
+            continue;
+
+        size_t position = i + 24;
+        juce::String fields[7];
+        bool valid = true;
+
+        for (auto& field : fields)
+        {
+            size_t next = 0;
+
+            if (!readCwpCString(bytes, size, position, field, next))
+            {
+                valid = false;
+                break;
+            }
+
+            position = next;
+        }
+
+        if (!valid)
+            continue;
+
+        info.timebase = timebase;
+        info.title = fields[0];
+        info.author = fields[3];
+        info.copyright = fields[4];
+        info.comments = fields[6];
+        return info;
+    }
+
+    return {};
+}
+
+bool parseCwpTempoMap(const uint8_t* bytes, size_t size, const CwpChunks& chunks,
+                      double& bpmResult)
+{
+    const auto parseList = [&](const std::vector<CwpChunk>& list, size_t skip) -> bool
+    {
+        for (const auto& chunk : list)
+        {
+            const size_t base = chunk.position + 12 + skip;
+
+            if (!inRange(size, base, 4))
+                continue;
+
+            const uint32_t count = le32(bytes + base);
+
+            if (count == 0 || count > kCwpMaxEvents
+                || !inRange(size, base + 4, static_cast<size_t>(count) * 8))
+                continue;
+
+            const size_t expected = 16 + skip + static_cast<size_t>(count) * 8;
+
+            if (chunk.size != expected && chunk.size != expected + 4)
+                continue;
+
+            bool found = false;
+            uint32_t bestTick = 0;
+            double bestBpm = 120.0;
+
+            for (uint32_t i = 0; i < count; ++i)
+            {
+                const uint32_t bpm100 = le32(bytes + base + 4 + static_cast<size_t>(i) * 8);
+                const uint32_t tick = le32(bytes + base + 8 + static_cast<size_t>(i) * 8);
+
+                if (bpm100 == 0)
+                    continue;
+
+                if (!found || tick < bestTick)
+                {
+                    found = true;
+                    bestTick = tick;
+                    bestBpm = static_cast<double>(bpm100) / 100.0;
+                }
+            }
+
+            if (found)
+            {
+                bpmResult = bestBpm;
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    return parseList(chunks.tempos, 0) || parseList(chunks.oldTempos, 24);
+}
+
+bool parseCwpMeterMap(const uint8_t* bytes, size_t size, const CwpChunks& chunks,
+                      int& beatsPerBarResult)
+{
+    bool found = false;
+    uint32_t bestMeasure = 0;
+    uint8_t bestNumerator = 0;
+    uint8_t bestDenominatorPower = 0;
+
+    for (const auto& chunk : chunks.meters)
+    {
+        if (!inRange(size, chunk.position + 12, 4))
+            continue;
+
+        const size_t base = chunk.position + 12;
+        const uint32_t count = le32(bytes + base);
+
+        if (count == 0 || count > kCwpMaxEvents
+            || !inRange(size, base + 4, static_cast<size_t>(count) * 7))
+            continue;
+
+        const size_t expected = 16 + static_cast<size_t>(count) * 7;
+
+        if (chunk.size != expected && chunk.size != expected + 4)
+            continue;
+
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            const size_t entry = base + 4 + static_cast<size_t>(i) * 7;
+            const uint32_t measure = juce::jmax<uint32_t>(1, le32(bytes + entry));
+            const uint8_t numerator = bytes[entry + 4];
+            const uint8_t denominatorPower = bytes[entry + 5];
+
+            if (numerator == 0 || denominatorPower >= 8)
+                continue;
+
+            if (!found || measure < bestMeasure)
+            {
+                found = true;
+                bestMeasure = measure;
+                bestNumerator = numerator;
+                bestDenominatorPower = denominatorPower;
+            }
+        }
+    }
+
+    if (!found)
+        return false;
+
+    beatsPerBarResult =
+        normalizeBeatsPerBar(bestNumerator, 1 << bestDenominatorPower);
+    return true;
+}
+
+bool cwpEventHeaderMatches(const uint8_t* bytes, size_t size, size_t searchEnd, size_t position,
+                           bool requireMarker)
+{
+    if (position + 18 > searchEnd || !inRange(size, position, 18))
+        return false;
+
+    if (bytes[position] != 0x01)
+        return false;
+
+    if (requireMarker
+        && (bytes[position + 1] != 0xff || bytes[position + 2] != 0xff
+            || bytes[position + 3] != 0xff || bytes[position + 4] != 0xff))
+        return false;
+
+    const uint32_t count = le32(bytes + position + 5);
+
+    if (count == 0 || count > kCwpMaxEvents || bytes[position + 9] != 0
+        || bytes[position + 10] != 0)
+        return false;
+
+    if (le16(bytes + position + 15) != 0xffff)
+        return false;
+
+    const uint8_t status = bytes[position + 17];
+    return status == 0x02 || (status >= 0x80 && status <= 0xef);
+}
+
+bool findCwpEventArray(const uint8_t* bytes, size_t size, size_t start, size_t end,
+                       size_t& eventsPosition, uint32_t& eventCount)
+{
+    const size_t searchEnd = juce::jmin(end, size);
+
+    if (start > searchEnd)
+        return false;
+
+    bool haveFallback = false;
+    size_t fallbackPosition = 0;
+
+    for (size_t position = start; position + 18 <= searchEnd; ++position)
+    {
+        if (bytes[position] != 0x01)
+            continue;
+
+        if (cwpEventHeaderMatches(bytes, size, searchEnd, position, true))
+        {
+            eventsPosition = position + 11;
+            eventCount = le32(bytes + position + 5);
+            return true;
+        }
+
+        if (!haveFallback
+            && cwpEventHeaderMatches(bytes, size, searchEnd, position, false))
+        {
+            haveFallback = true;
+            fallbackPosition = position;
+        }
+    }
+
+    if (!haveFallback)
+        return false;
+
+    eventsPosition = fallbackPosition + 11;
+    eventCount = le32(bytes + fallbackPosition + 5);
+    return true;
+}
+
+struct CwpLyric
+{
+    int64_t tick = 0;
+    juce::String text;
+};
 
 bool importCakewalkCwp(Project& project, const juce::File& file, const juce::MemoryBlock& data,
                        juce::String& error)
@@ -3920,12 +4302,12 @@ bool importCakewalkCwp(Project& project, const juce::File& file, const juce::Mem
     }
 
     bool signatureFound = false;
-    const size_t signatureScan = juce::jmin<size_t>(size, 256);
+    const size_t signatureScan = juce::jmin<size_t>(size, 64);
 
-    for (size_t i = 0; i + 8 <= signatureScan; ++i)
+    for (size_t i = 0; i + 14 <= signatureScan; ++i)
     {
-        if (std::memcmp(bytes + i, "Cakewalk", 8) == 0
-            || std::memcmp(bytes + i, "CAKEWALK", 8) == 0)
+        if (std::memcmp(bytes + i, "Cakewalk_SONAR", 14) == 0
+            || std::memcmp(bytes + i, "Cakewalk SONAR", 14) == 0)
         {
             signatureFound = true;
             break;
@@ -3938,109 +4320,269 @@ bool importCakewalkCwp(Project& project, const juce::File& file, const juce::Mem
         return false;
     }
 
-    resetProjectForImport(project, file, "Cakewalk Sonar project");
+    const CwpChunks chunks = collectCwpChunks(bytes, size);
+    const CwpProjectInfo info = parseCwpInfo(bytes, size);
+    std::vector<CwpChunk> outerTracks;
+    size_t lastOuterEnd = 0;
+    bool haveOuter = false;
 
-    std::map<uint32_t, size_t> directory;
-
-    for (size_t i = 0; i + 14 <= size; ++i)
+    for (const auto& track : chunks.tracks)
     {
-        if (bytes[i] != 0x03 || bytes[i + 1] != 0x10)
+        const size_t extent = track.position + track.size;
+
+        if (haveOuter && track.position < lastOuterEnd)
             continue;
 
-        const uint32_t index = le32(bytes + i + 2);
-        const uint64_t offset = le64(bytes + i + 6);
-
-        if (index >= 1000 || offset < 16 || offset + 8 > size)
-            continue;
-
-        const uint32_t blockSize = le32(bytes + offset);
-
-        if (blockSize < 64 || blockSize > size - offset - 4)
-            continue;
-
-        directory[index] = static_cast<size_t>(offset);
+        outerTracks.push_back(track);
+        lastOuterEnd = extent;
+        haveOuter = true;
     }
 
-    std::vector<juce::String> trackNames;
-    std::set<size_t> seenOffsets;
-
-    for (const auto& entry : directory)
+    if (chunks.damaged
+        || (outerTracks.empty() && chunks.tempos.empty() && chunks.oldTempos.empty()
+            && chunks.meters.empty()))
     {
-        const size_t ptr = entry.second;
+        error = "This Cakewalk Sonar project file is damaged or incomplete.";
+        return false;
+    }
 
-        if (seenOffsets.count(ptr) != 0)
-            continue;
+    resetProjectForImport(project, file, "Cakewalk Sonar project");
 
-        seenOffsets.insert(ptr);
-        const uint32_t blockSize = le32(bytes + ptr);
-        const size_t contentStart = ptr + 4;
-        const size_t contentSize = juce::jmin<size_t>(blockSize, size - contentStart);
-        const size_t scanLimit = juce::jmin<size_t>(contentSize, 4096);
-        struct Candidate
+    if (info.title.trim().isNotEmpty())
+        project.name = info.title.trim();
+
+    project.metadata.artist = info.author.trim();
+    project.metadata.copyright = info.copyright.trim();
+    project.metadata.notes = info.comments.trim();
+
+    double bpm = 120.0;
+
+    if (parseCwpTempoMap(bytes, size, chunks, bpm))
+        project.bpm.store(clampBpm(bpm));
+
+    int beatsPerBar = 4;
+
+    if (parseCwpMeterMap(bytes, size, chunks, beatsPerBar))
+        project.beatsPerBar.store(beatsPerBar);
+
+    std::vector<CwpLyric> lyrics;
+
+    for (size_t trackIndex = 0;
+         trackIndex < outerTracks.size() && static_cast<int>(project.tracks.size()) < maxTracks;
+         ++trackIndex)
+    {
+        const auto& trackChunk = outerTracks[trackIndex];
+        const size_t trackStart = trackChunk.position;
+        const size_t trackEnd = juce::jmin<size_t>(size, trackChunk.position + trackChunk.size + 4);
+        int port = -1;
+        bool hasProperties = false;
+
+        for (const auto& props : chunks.trackProperties)
         {
-            size_t offset;
-            juce::String text;
-        };
-        std::vector<Candidate> candidates;
-
-        for (size_t i = 0; i + 5 <= scanLimit; ++i)
-        {
-            const uint32_t length = le32(bytes + contentStart + i);
-
-            if (length < 2 || length > 64 || !inRange(contentSize, i + 4, length))
+            if (props.position < trackStart || props.position >= trackEnd)
                 continue;
 
-            if (bytes[contentStart + i + 4 + length - 1] != 0)
+            hasProperties = true;
+
+            if (inRange(size, props.position + 12, 4))
+                port = static_cast<int32_t>(le32(bytes + props.position + 12));
+
+            break;
+        }
+
+        juce::String trackName;
+
+        for (const auto& group : chunks.trackPropertyGroups)
+        {
+            if (group.position < trackStart || group.position >= trackEnd)
                 continue;
 
-            bool printable = true;
+            size_t next = 0;
+            readCwpCString(bytes, size, group.position + group.size, trackName, next);
+            break;
+        }
 
-            for (size_t j = 0; j + 1 < length; ++j)
+        auto* track = addImportedTrack(
+            project,
+            trackName.trim().isNotEmpty() ? trackName.trim()
+                                           : ("Track " + juce::String(trackIndex + 1)),
+            (hasProperties && port < 0) ? "Audio" : "Cakewalk Sonar",
+            paletteColour(static_cast<int>(project.tracks.size())));
+
+        if (track == nullptr)
+            break;
+
+        std::vector<CwpChunk> trackClips;
+
+        for (const auto& clip : chunks.clips)
+            if (clip.position >= trackStart && clip.position < trackEnd)
+                trackClips.push_back(clip);
+
+        bool hasNotes = false;
+
+        for (size_t clipIndex = 0; clipIndex < trackClips.size(); ++clipIndex)
+        {
+            const auto& clipChunk = trackClips[clipIndex];
+            const size_t nextClip = clipIndex + 1 < trackClips.size() ? trackClips[clipIndex + 1].position
+                                                                       : trackEnd;
+            const size_t eventLimit = juce::jmin(nextClip, size);
+            size_t eventsPosition = 0;
+            uint32_t eventCount = 0;
+
+            if (!findCwpEventArray(bytes, size, clipChunk.position + 12, eventLimit,
+                                   eventsPosition, eventCount))
+                continue;
+
+            const size_t payload = clipChunk.position + 12;
+
+            if (!inRange(size, payload, 38))
+                continue;
+
+            const int32_t startTick = static_cast<int32_t>(le32(bytes + payload + 10));
+            const int32_t slipTick = static_cast<int32_t>(le32(bytes + payload + 22));
+            const uint16_t lengthFlag = le16(bytes + payload + 32);
+            const int32_t clipLengthTicks = static_cast<int32_t>(le32(bytes + payload + 34));
+            const bool hasWindow = clipLengthTicks > 0;
+            const int64_t windowStart = static_cast<int64_t>(slipTick);
+            const int64_t windowEnd = static_cast<int64_t>(slipTick) + clipLengthTicks;
+            const bool inclusiveWindow = lengthFlag == 1;
+            std::vector<Note> notes;
+            double maxNoteEnd = 0.0;
+            size_t position = eventsPosition;
+
+            for (uint32_t event = 0; event < eventCount; ++event)
             {
-                const uint8_t c = bytes[contentStart + i + 4 + j];
-                if (c < 0x20 || c > 0x7e)
+                if (!inRange(eventLimit, position, 7))
+                    break;
+
+                const uint32_t tick = le32(bytes + position);
+
+                if (le16(bytes + position + 4) != 0xffff)
+                    break;
+
+                const uint8_t status = bytes[position + 6];
+                const uint8_t command = status & 0xf0;
+                bool audible = true;
+
+                if (hasWindow)
                 {
-                    printable = false;
+                    const int64_t relativeTick = static_cast<int64_t>(tick);
+                    audible = (relativeTick >= windowStart && relativeTick < windowEnd)
+                              || (inclusiveWindow && relativeTick == windowEnd);
+                }
+
+                if (command == 0x90)
+                {
+                    if (!inRange(eventLimit, position, 17))
+                        break;
+
+                    const int pitch = static_cast<int>(bytes[position + 7] & 0x7f);
+                    const int velocity = static_cast<int>(bytes[position + 8] & 0x7f);
+                    const uint32_t duration = le32(bytes + position + 9);
+                    position += 17;
+
+                    if (velocity > 0 && audible)
+                    {
+                        const int64_t relativeTick =
+                            hasWindow ? static_cast<int64_t>(tick)
+                                            - static_cast<int64_t>(slipTick)
+                                      : static_cast<int64_t>(tick);
+                        Note note;
+                        note.pitch = juce::jlimit(0, 127, pitch);
+                        note.velocity = static_cast<float>(velocity) / 127.0f;
+                        note.start = static_cast<double>(juce::jmax<int64_t>(0, relativeTick))
+                                     / kCwpTicksPerBeat;
+                        note.length = static_cast<double>(juce::jmax<uint32_t>(duration, 1u))
+                                      / kCwpTicksPerBeat;
+                        maxNoteEnd = juce::jmax(maxNoteEnd, note.start + note.length);
+                        notes.push_back(note);
+                    }
+                }
+                else if (command == 0xa0 || command == 0xb0 || command == 0xe0)
+                {
+                    if (!inRange(eventLimit, position, 11))
+                        break;
+
+                    position += 11;
+                }
+                else if (command == 0xc0 || command == 0xd0)
+                {
+                    if (!inRange(eventLimit, position, 10))
+                        break;
+
+                    position += 10;
+                }
+                else if (status == 0x02)
+                {
+                    juce::String lyric;
+                    size_t next = 0;
+
+                    if (!readCwpCString(bytes, eventLimit, position + 7, lyric, next)
+                        || !inRange(eventLimit, next, 2))
+                        break;
+
+                    position = next + 2;
+
+                    if (audible && lyric.trim().isNotEmpty())
+                        lyrics.push_back({ static_cast<int64_t>(startTick) + static_cast<int64_t>(tick),
+                                           lyric.trim() });
+                }
+                else
+                {
                     break;
                 }
             }
 
-            if (!printable)
+            if (notes.empty())
                 continue;
 
-            const auto text = utf8(bytes + contentStart + i + 4, length - 1).trim();
-
-            if (text.length() < 2 || text == "-----" || text == "None" || text == "Chromatic"
-                || text == "Dorian" || text.startsWith("Record "))
-                continue;
-
-            candidates.push_back({ i, text });
-            i += 3 + length;
+            std::stable_sort(notes.begin(), notes.end(),
+                             [](const Note& a, const Note& b) { return a.start < b.start; });
+            const int64_t clipStartTicks =
+                static_cast<int64_t>(startTick)
+                + (hasWindow ? static_cast<int64_t>(slipTick) : 0);
+            Clip clip;
+            clip.name = "MIDI clip";
+            clip.start = static_cast<double>(juce::jmax<int64_t>(0, clipStartTicks))
+                         / kCwpTicksPerBeat;
+            clip.length = juce::jmax(
+                0.01, juce::jmax(clipLengthTicks > 0
+                                     ? static_cast<double>(clipLengthTicks) / kCwpTicksPerBeat
+                                     : 0.0,
+                                 maxNoteEnd));
+            clip.colour = track->colour;
+            clip.notes = std::move(notes);
+            track->clips.push_back(std::move(clip));
+            hasNotes = true;
         }
 
-        auto pickFromRange = [&](size_t low, size_t high) -> juce::String
-        {
-            for (const auto& candidate : candidates)
-                if (candidate.offset >= low && candidate.offset <= high)
-                    return candidate.text;
+        std::sort(track->clips.begin(), track->clips.end(),
+                  [](const Clip& a, const Clip& b) { return a.start < b.start; });
 
-            return {};
-        };
-
-        auto name = pickFromRange(660, 800);
-
-        if (name.isEmpty())
-            name = pickFromRange(1500, 4000);
-
-        if (name.isNotEmpty())
-            trackNames.push_back(name);
-
-        if (static_cast<int>(trackNames.size()) >= maxTracks)
-            break;
+        if (hasNotes && track->instrument == "Audio")
+            track->instrument = "Cakewalk Sonar";
     }
 
-    for (size_t i = 0; i < trackNames.size(); ++i)
-        addImportedTrack(project, trackNames[i], "Cakewalk Sonar", paletteColour(static_cast<int>(i)));
+    if (!lyrics.empty())
+    {
+        std::stable_sort(lyrics.begin(), lyrics.end(),
+                         [](const CwpLyric& a, const CwpLyric& b) { return a.tick < b.tick; });
+        juce::String lyricText;
+
+        for (const auto& lyric : lyrics)
+        {
+            if (lyric.text.trim().isEmpty())
+                continue;
+
+            if (lyricText.isNotEmpty())
+                lyricText << "\n";
+
+            lyricText << lyric.text.trim();
+        }
+
+        if (lyricText.isNotEmpty())
+            project.metadata.lyrics = lyricText;
+    }
 
     std::vector<juce::String> referencedAudio;
     std::set<juce::String> seenAudio;
@@ -4073,9 +4615,9 @@ bool importCakewalkCwp(Project& project, const juce::File& file, const juce::Mem
     }
 
     appendNote(project,
-               "Imported from Cakewalk Sonar (.cwp): track names. The native CWP format does not "
-               "expose readable clip, tempo or note data to this importer; those items were not "
-               "imported.");
+               "Imported from Cakewalk Sonar (.cwp): track names and readable MIDI clips, "
+               "notes, lyrics, tempo and meter data. Audio clips, automation, plug-in state "
+               "and later tempo or meter changes were not imported.");
 
     if (!referencedAudio.empty())
     {

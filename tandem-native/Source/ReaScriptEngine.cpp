@@ -1,5 +1,6 @@
 #include "ReaScriptEngine.h"
 #include "ProjectIO.h"
+#include "Theme.h"
 
 #include <lua.hpp>
 
@@ -24,11 +25,6 @@ juce::File defaultAppRoot()
         .getChildFile("Tandem");
 }
 
-const juce::Colour scriptTrackColours[] = {
-    juce::Colour(0xfff0a35f), juce::Colour(0xff68c9a6), juce::Colour(0xff7ea2ff),
-    juce::Colour(0xfff37996), juce::Colour(0xffb18cf2), juce::Colour(0xff93a0ad),
-    juce::Colour(0xffe5cf6b)
-};
 } // namespace
 
 struct ReaScriptEngine::Impl
@@ -1895,7 +1891,7 @@ int ReaScriptEngine::Impl::apiInsertTrackAtIndex(lua_State* L)
             auto track = std::make_unique<Track>();
             track->name = "Track " + juce::String(count + 1);
             track->instrument = "Keys";
-            track->colour = scriptTrackColours[static_cast<size_t>(count) % 7];
+            track->colour = Colour::trackPalette[static_cast<size_t>(count) % Colour::trackPaletteSize];
             track->gain.store(0.8f);
             track->lowpass.store(18000.0f);
             track->compressor.store(0.1f);

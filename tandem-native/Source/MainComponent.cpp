@@ -187,7 +187,7 @@ MainComponent::MainComponent()
         auto track = std::make_unique<Track>();
         track->name = "Instrument " + juce::String(static_cast<int>(project.tracks.size()));
         track->instrument = "Keys";
-        track->colour = ui::trackColours[project.tracks.size() % 7];
+        track->colour = Colour::trackPalette[project.tracks.size() % Colour::trackPaletteSize];
 
         {
             const juce::SpinLock::ScopedLockType lock(project.structureLock);
@@ -514,16 +514,16 @@ juce::Rectangle<int> MainComponent::tabBounds(int index) const
 
 void MainComponent::paint(juce::Graphics& g)
 {
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff080a0d), 0.0f, 0.0f,
-                                           juce::Colour(0xff0b0e12), 0.0f,
+    g.setGradientFill(juce::ColourGradient(Colour::bg, 0.0f, 0.0f,
+                                           Colour::well, 0.0f,
                                            static_cast<float>(getHeight()), false));
     g.fillAll();
 
     // Dock tab strip.
     const auto tabs = dockBounds().withHeight(ui::dockTabsHeight);
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff11151a), 0.0f,
+    g.setGradientFill(juce::ColourGradient(Colour::panel, 0.0f,
                                            static_cast<float>(tabs.getY()),
-                                           juce::Colour(0xff0d1015), 0.0f,
+                                           Colour::well, 0.0f,
                                            static_cast<float>(tabs.getBottom()), false));
     g.fillRect(tabs);
     g.setColour(Colour::line);
@@ -546,13 +546,18 @@ void MainComponent::paint(juce::Graphics& g)
 
         if (active)
         {
-            g.setColour(Colour::accent.withAlpha(0.025f));
+            g.setColour(Colour::accent.withAlpha(0.055f));
             g.fillRect(area);
             g.setColour(Colour::accent);
-            g.fillRect(area.getX() + 12, area.getBottom() - 2, area.getWidth() - 24, 1);
+            g.fillRect(area.getX() + 12, area.getBottom() - 2, area.getWidth() - 24, 2);
+        }
+        else if (hover)
+        {
+            g.setColour(Colour::panelHigh.withAlpha(0.45f));
+            g.fillRect(area);
         }
 
-        g.setColour(juce::Colour(0xff1d232b));
+        g.setColour(Colour::lineSoft);
         g.fillRect(area.getRight() - 1, area.getY(), 1, area.getHeight());
 
         auto icon = ui::Icon::mixer;
@@ -571,7 +576,7 @@ void MainComponent::paint(juce::Graphics& g)
             icon = ui::Icon::note;
 
         const auto colour = active ? Colour::accent
-                                   : (hover ? Colour::textSoft : juce::Colour(0xff616d79));
+                                   : (hover ? Colour::textSoft : Colour::dim);
         ui::drawIcon(g, icon, juce::Rectangle<float>(static_cast<float>(area.getX() + 14),
                                                      static_cast<float>(area.getY() + 12), 14.0f, 14.0f),
                      colour, 1.2f);
@@ -594,9 +599,9 @@ void MainComponent::paint(juce::Graphics& g)
 
                 if (!clip.isAudio())
                 {
-                    g.setColour(juce::Colour(0xff29313a));
+                    g.setColour(Colour::line);
                     g.fillRect(area.getX() + 89, area.getY() + 12, 1, 13);
-                    g.setColour(juce::Colour(0xff586471));
+                    g.setColour(Colour::dim);
                     g.setFont(ui::mono(6.0f));
                     g.drawText(clip.name, area.getX() + 93, area.getY(),
                                area.getWidth() - 95, area.getHeight(),
@@ -610,13 +615,13 @@ void MainComponent::paint(juce::Graphics& g)
     g.setColour(Colour::accent);
     g.fillEllipse(static_cast<float>(tabs.getRight() - 238), static_cast<float>(tabs.getY() + 17),
                   4.0f, 4.0f);
-    g.setColour(juce::Colour(0xff4e5a66));
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(6.0f));
     g.drawText(statusText, tabs.getRight() - 228, tabs.getY(), 216, tabs.getHeight(),
                juce::Justification::centredLeft, true);
 
     // The studio backdrop behind the arrangement.
-    g.setColour(juce::Colour(0xff0a0d11));
+    g.setColour(Colour::backdrop);
     g.fillRect(dockBounds().withTrimmedTop(ui::dockTabsHeight));
 }
 

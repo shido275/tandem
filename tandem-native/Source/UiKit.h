@@ -20,19 +20,6 @@ constexpr int dockHeight = 292;
 constexpr int dockTabsHeight = 37;
 constexpr int defaultPxPerBeat = 60;
 
-inline const juce::Colour laneColour { 0xff0e1217 };
-inline const juce::Colour laneSelectedColour { 0xff10151b };
-inline const juce::Colour headerColour { 0xff101419 };
-inline const juce::Colour headerSelectedColour { 0xff171c23 };
-inline const juce::Colour accentBlue { 0xff7fa3ff };
-inline const juce::Colour soloYellow { 0xffe5cf6b };
-
-inline const juce::Colour trackColours[] = {
-    juce::Colour(0xfff0a35f), juce::Colour(0xff68c9a6), juce::Colour(0xff7ea2ff),
-    juce::Colour(0xfff37996), juce::Colour(0xffb18cf2), juce::Colour(0xff93a0ad),
-    juce::Colour(0xffe5cf6b)
-};
-
 inline juce::Font sans(float height, bool bold = false)
 {
     return juce::Font(juce::FontOptions("Ubuntu", height,

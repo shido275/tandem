@@ -115,8 +115,8 @@ InspectorPanel::Layout InspectorPanel::computeLayout() const
     l.status = { cw - statusWidth, 10, statusWidth, 14 };
     l.name = { 13, 11, juce::jmax(40, l.status.getX() - 13 - 8), 19 };
 
-    for (int index = 0; index < 7; ++index)
-        l.swatches[index] = { 13 + index * 20, 46, 14, 14 };
+    for (size_t index = 0; index < Colour::trackPaletteSize; ++index)
+        l.swatches[index] = { 13 + static_cast<int>(index) * 20, 46, 14, 14 };
 
     auto addSlider = [&l](Target target, int labelTop, int x, int width, float minValue,
                           float maxValue)
@@ -262,7 +262,7 @@ void InspectorPanel::paint(juce::Graphics& g)
     auto* selected = track();
     const int cw = getWidth() - contentPadding * 2;
 
-    g.fillAll(juce::Colour(0xff0f1217));
+    g.fillAll(Colour::panel);
     g.setGradientFill(juce::ColourGradient(Colour::accent.withAlpha(0.04f),
                                            static_cast<float>(getWidth()), 0.0f,
                                            juce::Colours::transparentBlack,
@@ -273,14 +273,14 @@ void InspectorPanel::paint(juce::Graphics& g)
     g.fillRect(0, 0, 1, getHeight());
 
     // Header.
-    g.setColour(juce::Colour(0xff11151a));
+    g.setColour(Colour::panel);
     g.fillRect(0, 0, getWidth(), headerHeight);
     g.setColour(Colour::line);
     g.fillRect(0, headerHeight - 1, getWidth(), 1);
-    g.setColour(juce::Colour(0xff909ba7));
+    g.setColour(Colour::muted);
     g.setFont(ui::mono(7.5f));
     g.drawText("INSPECTOR", 13, 10, 130, 18, juce::Justification::centredLeft, false);
-    g.setColour(juce::Colour(0xff4f5a66));
+    g.setColour(Colour::dim);
     g.drawText(selected != nullptr ? juce::String(trackIndex + 1).paddedLeft('0', 2) : "--",
                getWidth() - 40, 10, 26, 18, juce::Justification::centredRight, false);
 
@@ -306,12 +306,12 @@ void InspectorPanel::paint(juce::Graphics& g)
 
     auto section = [&](int top, const juce::String& title, const juce::String& tag)
     {
-        g.setColour(juce::Colour(0xff1f252e));
+        g.setColour(Colour::lineSoft);
         g.fillRect(0, top, cw, 1);
-        g.setColour(juce::Colour(0xff778391));
+        g.setColour(Colour::muted);
         g.setFont(ui::mono(6.5f));
         g.drawText(title, 0, top + 13, cw - 90, 9, juce::Justification::centredLeft, false);
-        g.setColour(juce::Colour(0xff52606c));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(5.5f));
         g.drawText(tag, cw - 90, top + 13, 90, 9, juce::Justification::centredRight, false);
     };
@@ -320,7 +320,7 @@ void InspectorPanel::paint(juce::Graphics& g)
     g.setColour(selected->colour);
     g.fillRoundedRectangle(layout.colorBar.toFloat(), 3.0f);
 
-    g.setColour(juce::Colour(0xff596572));
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(6.0f));
     g.drawText(selected->instrument.equalsIgnoreCase("Audio")
                    ? juce::String("AUDIO CHANNEL")
@@ -328,7 +328,7 @@ void InspectorPanel::paint(juce::Graphics& g)
                13, 1, juce::jmax(60, layout.name.getWidth()), 8, juce::Justification::centredLeft,
                true);
 
-    g.setColour(juce::Colour(0xffe0e6ec));
+    g.setColour(Colour::text);
     g.setFont(ui::sans(14.0f, true));
     g.drawText(selected->name, layout.name, juce::Justification::centredLeft, true);
 
@@ -342,10 +342,10 @@ void InspectorPanel::paint(juce::Graphics& g)
     g.drawText(muted ? "MUTED" : "LIVE", layout.status, juce::Justification::centred, false);
 
     // Colour swatches.
-    for (int index = 0; index < 7; ++index)
+    for (size_t index = 0; index < Colour::trackPaletteSize; ++index)
     {
         const auto area = layout.swatches[index].toFloat();
-        const bool active = selected->colour == ui::trackColours[index];
+        const bool active = selected->colour == Colour::trackPalette[index];
 
         if (active)
         {
@@ -353,7 +353,7 @@ void InspectorPanel::paint(juce::Graphics& g)
             g.drawEllipse(area.expanded(1.5f), 1.0f);
         }
 
-        g.setColour(ui::trackColours[index].withAlpha(active ? 1.0f : 0.7f));
+        g.setColour(Colour::trackPalette[index].withAlpha(active ? 1.0f : 0.7f));
         g.fillEllipse(area);
     }
 
@@ -361,18 +361,18 @@ void InspectorPanel::paint(juce::Graphics& g)
     if (auto* selectedClip = clip())
     {
         const auto card = layout.clipCard.toFloat();
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff151a21), 0.0f,
+        g.setGradientFill(juce::ColourGradient(Colour::control, 0.0f,
                                                static_cast<float>(layout.clipCard.getY()),
-                                               juce::Colour(0xff11151a), 0.0f,
+                                               Colour::panel, 0.0f,
                                                static_cast<float>(layout.clipCard.getBottom()),
                                                false));
         g.fillRoundedRectangle(card, 7.0f);
-        g.setColour(juce::Colour(0xff28303a));
+        g.setColour(Colour::line);
         g.drawRoundedRectangle(card, 7.0f, 1.0f);
 
         const int innerX = layout.clipCard.getX() + 11;
         const int innerRight = layout.clipCard.getRight() - 11;
-        g.setColour(juce::Colour(0xff778391));
+        g.setColour(Colour::muted);
         g.setFont(ui::mono(6.5f));
         g.drawText("SELECTED CLIP", innerX, layout.clipCard.getY() + 11, 140, 9,
                    juce::Justification::centredLeft, false);
@@ -381,11 +381,11 @@ void InspectorPanel::paint(juce::Graphics& g)
         g.drawText(selectedClip->isAudio() ? "AUDIO" : "MIDI", innerRight - 60,
                    layout.clipCard.getY() + 11, 60, 9, juce::Justification::centredRight, false);
 
-        g.setColour(juce::Colour(0xff0b0e12));
+        g.setColour(Colour::well);
         g.fillRoundedRectangle(layout.clipName.toFloat(), 4.0f);
-        g.setColour(juce::Colour(0xff2a323c));
+        g.setColour(Colour::line);
         g.drawRoundedRectangle(layout.clipName.toFloat(), 4.0f, 1.0f);
-        g.setColour(juce::Colour(0xffcbd4dc));
+        g.setColour(Colour::textSoft);
         g.setFont(ui::sans(10.0f));
         g.drawText(selectedClip->name, layout.clipName.reduced(7, 0),
                    juce::Justification::centredLeft, true);
@@ -404,18 +404,18 @@ void InspectorPanel::paint(juce::Graphics& g)
             const auto box = layout.clipFacts[index];
             g.setColour(juce::Colours::black.withAlpha(0.21f));
             g.fillRoundedRectangle(box.toFloat(), 3.0f);
-            g.setColour(juce::Colour(0xff586471));
+            g.setColour(Colour::dim);
             g.setFont(ui::mono(5.5f));
             g.drawText(labels[index], box.getX() + 6, box.getY() + 6, box.getWidth() - 10, 8,
                        juce::Justification::centredLeft, false);
-            g.setColour(juce::Colour(0xffb1bcc7));
+            g.setColour(Colour::textSoft);
             g.setFont(ui::mono(8.0f));
             g.drawText(facts[index], box.getX() + 6, box.getY() + 17, box.getWidth() - 10, 10,
                        juce::Justification::centredLeft, true);
         }
 
         const auto deleteArea = layout.clipDelete;
-        g.setColour(juce::Colour(0xff2c343d));
+        g.setColour(Colour::line);
         g.drawRoundedRectangle(deleteArea.toFloat(), 4.0f, 1.0f);
         const int totalWidth = 62;
         const int startX = deleteArea.getCentreX() - totalWidth / 2;
@@ -423,8 +423,8 @@ void InspectorPanel::paint(juce::Graphics& g)
                      juce::Rectangle<float>(static_cast<float>(startX),
                                             static_cast<float>(deleteArea.getY() + 7), 13.0f,
                                             13.0f),
-                     juce::Colour(0xff6c7885), 1.1f);
-        g.setColour(juce::Colour(0xff6c7885));
+                     Colour::muted, 1.1f);
+        g.setColour(Colour::muted);
         g.setFont(ui::mono(6.0f));
         g.drawText("DELETE CLIP", startX + 18, deleteArea.getY(), totalWidth - 18,
                    deleteArea.getHeight(), juce::Justification::centredLeft, false);
@@ -537,7 +537,7 @@ void InspectorPanel::paint(juce::Graphics& g)
 
         if (eqStyle)
         {
-            g.setColour(juce::Colour(0xff35404b));
+            g.setColour(Colour::line);
             g.fillRoundedRectangle(static_cast<float>(area.getX()),
                                    static_cast<float>(area.getCentreY()) - 1.0f,
                                    static_cast<float>(area.getWidth()), 2.0f, 1.0f);
@@ -550,7 +550,7 @@ void InspectorPanel::paint(juce::Graphics& g)
         }
 
         const int labelY = area.getY() - labelOffset;
-        g.setColour(juce::Colour(0xff6e7a87));
+        g.setColour(Colour::muted);
         g.setFont(ui::mono(5.7f));
         g.drawText(label, area.getX(), labelY, 140, 10, juce::Justification::centredLeft, false);
 
@@ -566,14 +566,14 @@ void InspectorPanel::paint(juce::Graphics& g)
             g.drawText("AUTO", badge, juce::Justification::centred, false);
         }
 
-        g.setColour(juce::Colour(0xffa7b2bd));
+        g.setColour(Colour::textSoft);
         g.setFont(ui::mono(5.7f));
         g.drawText(value, area.getRight() - 110, labelY, 110, 10,
                    juce::Justification::centredRight, false);
 
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff38434f), 0.0f,
+        g.setGradientFill(juce::ColourGradient(Colour::faint, 0.0f,
                                                static_cast<float>(area.getCentreY()),
-                                               juce::Colour(0xff222b34),
+                                               Colour::lineSoft,
                                                static_cast<float>(area.getRight()),
                                                static_cast<float>(area.getCentreY()), false));
         g.fillRoundedRectangle(static_cast<float>(area.getX()),
@@ -582,9 +582,9 @@ void InspectorPanel::paint(juce::Graphics& g)
 
         const float thumbX = static_cast<float>(area.getX())
                              + static_cast<float>(area.getWidth()) * normalized;
-        g.setColour(juce::Colour(0xffd4dbe2));
+        g.setColour(Colour::text);
         g.fillEllipse(thumbX - 4.5f, static_cast<float>(area.getCentreY()) - 4.5f, 9.0f, 9.0f);
-        g.setColour(juce::Colour(0xff6f7c88));
+        g.setColour(Colour::muted);
         g.drawEllipse(thumbX - 4.5f, static_cast<float>(area.getCentreY()) - 4.5f, 9.0f, 9.0f,
                       1.0f);
     };
@@ -606,19 +606,19 @@ void InspectorPanel::paint(juce::Graphics& g)
     if (selected->instrument.equalsIgnoreCase("Audio"))
     {
         const auto inputRow = layout.audioInput;
-        g.setColour(juce::Colour(0xff12161b));
+        g.setColour(Colour::control);
         g.fillRoundedRectangle(inputRow.toFloat(), 4.0f);
-        g.setColour(juce::Colour(0xff283039));
+        g.setColour(Colour::lineSoft);
         g.drawRoundedRectangle(inputRow.toFloat(), 4.0f, 1.0f);
-        g.setColour(juce::Colour(0xff54616e));
+        g.setColour(Colour::dim);
         g.fillEllipse(static_cast<float>(inputRow.getX() + 8),
                       static_cast<float>(inputRow.getCentreY()) - 2.5f, 5.0f, 5.0f);
-        g.setColour(juce::Colour(0xff98a3ae));
+        g.setColour(Colour::textSoft);
         g.setFont(ui::mono(6.0f));
         g.drawText("MIC / INPUT 1", inputRow.getX() + 19, inputRow.getY(),
                    inputRow.getWidth() - 110, inputRow.getHeight(), juce::Justification::centredLeft,
                    false);
-        g.setColour(juce::Colour(0xff596572));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(5.5f));
         g.drawText(selected->armed.load() ? "ARMED" : "STANDBY", inputRow.getRight() - 80,
                    inputRow.getY(), 72, inputRow.getHeight(), juce::Justification::centredRight,
@@ -626,11 +626,11 @@ void InspectorPanel::paint(juce::Graphics& g)
 
         const bool armed = selected->armed.load();
         const auto arm = layout.armButton;
-        g.setColour(armed ? juce::Colour(0xfff16a7c).withAlpha(0.10f) : juce::Colour(0xff151a20));
+        g.setColour(armed ? Colour::danger.withAlpha(0.10f) : Colour::control);
         g.fillRoundedRectangle(arm.toFloat(), 4.0f);
-        g.setColour(armed ? juce::Colour(0xfff16a7c).withAlpha(0.45f) : juce::Colour(0xff2b333d));
+        g.setColour(armed ? Colour::danger.withAlpha(0.45f) : Colour::line);
         g.drawRoundedRectangle(arm.toFloat(), 4.0f, 1.0f);
-        const auto armColour = armed ? juce::Colour(0xffff8b99) : juce::Colour(0xff818d99);
+        const auto armColour = armed ? Colour::record : Colour::muted;
         const auto armText = armed ? juce::String("DISARM TRACK") : juce::String("ARM FOR RECORDING");
         const float textWidth = monoWidth(armText, 6.0f);
         const float startX = static_cast<float>(arm.getCentreX()) - (textWidth + 18.0f) * 0.5f;
@@ -646,19 +646,19 @@ void InspectorPanel::paint(juce::Graphics& g)
     }
     else
     {
-        g.setColour(juce::Colour(0xff7a8693));
+        g.setColour(Colour::muted);
         g.setFont(ui::mono(6.0f));
         g.drawText("INSTRUMENT", 0, layout.instrument.getY(), 100, layout.instrument.getHeight(),
                    juce::Justification::centredLeft, false);
-        g.setColour(juce::Colour(0xff14191f));
+        g.setColour(Colour::control);
         g.fillRoundedRectangle(layout.instrument.toFloat(), 4.0f);
-        g.setColour(juce::Colour(0xff2a323c));
+        g.setColour(Colour::line);
         g.drawRoundedRectangle(layout.instrument.toFloat(), 4.0f, 1.0f);
         const bool hosted = selected->instrumentPlugin != nullptr;
         const auto instrumentText = hosted && selected->instrumentPluginName.isNotEmpty()
                                         ? selected->instrumentPluginName
                                         : presetLabel(selected->instrument);
-        g.setColour(hosted ? Colour::accent : juce::Colour(0xffb0bbc6));
+        g.setColour(hosted ? Colour::accent : Colour::textSoft);
         g.setFont(ui::mono(7.0f));
         g.drawText(instrumentText, layout.instrument.reduced(8, 0),
                    juce::Justification::centredLeft, true);
@@ -666,7 +666,7 @@ void InspectorPanel::paint(juce::Graphics& g)
                      juce::Rectangle<float>(static_cast<float>(layout.instrument.getRight() - 17),
                                             static_cast<float>(layout.instrument.getY() + 9), 8.0f,
                                             8.0f),
-                     juce::Colour(0xff5f6b77), 1.0f);
+                     Colour::dim, 1.0f);
     }
 
     // Level and space.
@@ -683,13 +683,13 @@ void InspectorPanel::paint(juce::Graphics& g)
                  juce::Rectangle<float>(static_cast<float>(automationArea.getX() + 7),
                                         static_cast<float>(automationArea.getY() + 7), 13.0f,
                                         13.0f),
-                 juce::Colour(0xff7ca99f), 1.1f);
-    g.setColour(juce::Colour(0xff7ca99f));
+                 Colour::accent.withAlpha(0.85f), 1.1f);
+    g.setColour(Colour::accent.withAlpha(0.85f));
     g.setFont(ui::mono(5.7f));
     g.drawText("EDIT AUTOMATION", automationArea.getX() + 25, automationArea.getY(),
                automationArea.getWidth() - 80, automationArea.getHeight(),
                juce::Justification::centredLeft, false);
-    g.setColour(juce::Colour(0xff4e5c67));
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(5.0f));
     g.drawText(juce::String(selected->volumeAutomation.size() + selected->panAutomation.size())
                    + " POINTS",
@@ -711,13 +711,13 @@ void InspectorPanel::paint(juce::Graphics& g)
         const auto band = layout.eqBand[index];
         g.setColour(juce::Colours::black.withAlpha(0.15f));
         g.fillRoundedRectangle(band.toFloat(), 4.0f);
-        g.setColour(juce::Colour(0xff252d36));
+        g.setColour(Colour::panelHigh);
         g.drawRoundedRectangle(band.toFloat(), 4.0f, 1.0f);
-        g.setColour(juce::Colour(0xff677481));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(5.0f));
         g.drawText(eqLabels[index], band.getX() + 7, band.getY() + 7, band.getWidth() - 14, 8,
                    juce::Justification::centredLeft, false);
-        g.setColour(juce::Colour(0xffa7b3be));
+        g.setColour(Colour::textSoft);
         g.setFont(ui::mono(7.0f));
         g.drawText(eqDbLabel(eqValues[index]), band.getX() + 7, band.getY() + 18,
                    band.getWidth() - 14, 10, juce::Justification::centredLeft, false);
@@ -758,23 +758,23 @@ void InspectorPanel::paint(juce::Graphics& g)
         const bool send = routes[index].send;
         g.setColour(juce::Colours::black.withAlpha(0.14f));
         g.fillRoundedRectangle(row.toFloat(), 3.0f);
-        g.setColour(send ? Colour::accent.withAlpha(0.12f) : juce::Colour(0xff202731));
+        g.setColour(send ? Colour::accent.withAlpha(0.12f) : Colour::lineSoft);
         g.drawRoundedRectangle(row.toFloat(), 3.0f, 1.0f);
 
-        g.setColour(juce::Colour(0xff778390));
+        g.setColour(Colour::muted);
         g.setFont(ui::mono(5.5f));
         g.drawText(routes[index].source, row.getX() + 7, row.getY(), 100, row.getHeight(),
                    juce::Justification::centredLeft, true);
-        g.setColour(juce::Colour(0xff47525e));
+        g.setColour(Colour::faint);
         g.drawText(arrow, row.getX(), row.getY(), row.getWidth(), row.getHeight(),
                    juce::Justification::centred, false);
-        g.setColour(send ? Colour::accent : juce::Colour(0xff9aa5b0));
+        g.setColour(send ? Colour::accent : Colour::textSoft);
         g.drawText(routes[index].destination, row.getRight() - 117, row.getY(), 110,
                    row.getHeight(), juce::Justification::centredRight, true);
     }
 
     // Footer.
-    g.setColour(juce::Colour(0xff1f252e));
+    g.setColour(Colour::lineSoft);
     g.fillRect(0, layout.footerTop, cw, 1);
 
     const bool canUp = trackIndex > 0;
@@ -782,11 +782,11 @@ void InspectorPanel::paint(juce::Graphics& g)
 
     auto paintMoveButton = [&](juce::Rectangle<int> area, const juce::String& glyph, bool enabled)
     {
-        g.setColour(juce::Colour(0xff12171d));
+        g.setColour(Colour::control);
         g.fillRoundedRectangle(area.toFloat(), 3.0f);
-        g.setColour(juce::Colour(0xff29323b));
+        g.setColour(Colour::line);
         g.drawRoundedRectangle(area.toFloat(), 3.0f, 1.0f);
-        g.setColour(enabled ? juce::Colour(0xff74818d) : juce::Colour(0xff74818d).withAlpha(0.28f));
+        g.setColour(enabled ? Colour::muted : Colour::muted.withAlpha(0.28f));
         g.setFont(ui::mono(10.0f));
         g.drawText(glyph, area, juce::Justification::centred, false);
     };
@@ -794,9 +794,9 @@ void InspectorPanel::paint(juce::Graphics& g)
     paintMoveButton(layout.moveUp, juce::String::fromUTF8("\xe2\x86\x91"), canUp);
     paintMoveButton(layout.moveDown, juce::String::fromUTF8("\xe2\x86\x93"), canDown);
 
-    g.setColour(juce::Colour(0xff12171d));
+    g.setColour(Colour::control);
     g.fillRoundedRectangle(layout.duplicate.toFloat(), 3.0f);
-    g.setColour(juce::Colour(0xff29323b));
+    g.setColour(Colour::line);
     g.drawRoundedRectangle(layout.duplicate.toFloat(), 3.0f, 1.0f);
     const juce::String duplicateText = "DUPLICATE TRACK";
     const float duplicateWidth = monoWidth(duplicateText, 5.2f);
@@ -805,29 +805,29 @@ void InspectorPanel::paint(juce::Graphics& g)
     ui::drawIcon(g, Icon::copy,
                  juce::Rectangle<float>(duplicateX, static_cast<float>(layout.duplicate.getY() + 6),
                                         12.0f, 12.0f),
-                 juce::Colour(0xff7e8b97), 1.1f);
-    g.setColour(juce::Colour(0xff7e8b97));
+                 Colour::muted, 1.1f);
+    g.setColour(Colour::muted);
     g.setFont(ui::mono(5.2f));
     g.drawText(duplicateText, static_cast<int>(duplicateX + 17.0f), layout.duplicate.getY(),
                layout.duplicate.getWidth() - static_cast<int>(duplicateX) - 17,
                layout.duplicate.getHeight(), juce::Justification::centredLeft, false);
 
     const auto deleteTrack = layout.deleteTrack;
-    g.setColour(juce::Colour(0xff2c343d));
+    g.setColour(Colour::line);
     g.drawRoundedRectangle(deleteTrack.toFloat(), 4.0f, 1.0f);
     const int deleteWidth = 78;
     const int deleteX = deleteTrack.getCentreX() - deleteWidth / 2;
     ui::drawIcon(g, Icon::trash,
                  juce::Rectangle<float>(static_cast<float>(deleteX),
                                         static_cast<float>(deleteTrack.getY() + 7), 13.0f, 13.0f),
-                 juce::Colour(0xff6c7885), 1.1f);
-    g.setColour(juce::Colour(0xff6c7885));
+                 Colour::muted, 1.1f);
+    g.setColour(Colour::muted);
     g.setFont(ui::mono(6.0f));
     g.drawText("DELETE TRACK", deleteX + 18, deleteTrack.getY(), deleteWidth - 18,
                deleteTrack.getHeight(), juce::Justification::centredLeft, false);
 
     const int versionY = deleteTrack.getBottom() + 10;
-    g.setColour(juce::Colour(0xff3e4854));
+    g.setColour(Colour::faint);
     g.setFont(ui::mono(5.5f));
     g.drawText("TANDEM ENGINE 1.1", 0, versionY, cw, 9, juce::Justification::centred, false);
 
@@ -841,7 +841,7 @@ void InspectorPanel::paint(juce::Graphics& g)
         const float thumbHeight = juce::jmax(28.0f, viewport * (viewport / total));
         const float thumbY = headerHeight
                              + (scroll / maxScroll) * (viewport - thumbHeight);
-        g.setColour(juce::Colour(0xff2c353f));
+        g.setColour(Colour::line);
         g.fillRoundedRectangle(static_cast<float>(getWidth() - 6), thumbY, 4.0f, thumbHeight, 2.0f);
     }
 }
@@ -970,7 +970,7 @@ void InspectorPanel::mouseDown(const juce::MouseEvent& event)
         return area.expanded(padding).contains(cx, cy);
     };
 
-    for (int index = 0; index < 7; ++index)
+    for (size_t index = 0; index < Colour::trackPaletteSize; ++index)
     {
         if (!inside(layout.swatches[index], 3))
             continue;
@@ -978,7 +978,7 @@ void InspectorPanel::mouseDown(const juce::MouseEvent& event)
         if (onBeforeEdit)
             onBeforeEdit();
 
-        selected->colour = ui::trackColours[index];
+        selected->colour = Colour::trackPalette[index];
 
         for (auto& clip : selected->clips)
             clip.colour = selected->colour;

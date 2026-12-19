@@ -541,7 +541,7 @@ struct ScriptsPanel::Impl
                     subtitle = entry.fileName;
 
                 const auto colour = entry.origin == "REAPER"  ? Colour::amber
-                                    : entry.origin == "ADD-ON" ? ui::accentBlue
+                                    : entry.origin == "ADD-ON" ? Colour::selection
                                                                : Colour::accent;
                 drawRow(g, row, index == selectedScript, entry.displayName, subtitle,
                         entry.origin, colour);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "Theme.h"
 #include <atomic>
 #include <map>
 #include <memory>
@@ -470,12 +471,12 @@ private:
                 clip.name = "Pocket 01";
                 clip.start = bar * 8.0;
                 clip.length = 8.0;
-                clip.colour = juce::Colour(0xfff0a35f);
+                clip.colour = Colour::trackOrange;
                 clip.notes = drumPattern;
                 clips.push_back(clip);
             }
 
-            addTrack("Drum Machine", "Drums", juce::Colour(0xfff0a35f), 0.8f, std::move(clips),
+            addTrack("Drum Machine", "Drums", Colour::trackOrange, 0.8f, std::move(clips),
                      18000.0f, 0.04f, 0.28f);
         }
 
@@ -501,7 +502,7 @@ private:
                     clip.name = name + " bass";
                     clip.start = start;
                     clip.length = 4.0;
-                    clip.colour = juce::Colour(0xff68c9a6);
+                    clip.colour = Colour::trackTeal;
 
                     for (int step = 0; step < 8; ++step)
                         clip.notes.push_back(note(chordRoots[index] + bassPattern[step], step * 0.5,
@@ -515,7 +516,7 @@ private:
                     clip.name = name + " keys";
                     clip.start = start;
                     clip.length = 4.0;
-                    clip.colour = juce::Colour(0xff7ea2ff);
+                    clip.colour = Colour::trackBlue;
                     addChord(clip, 0.0, 3.65,
                              { chordNotes[index][0], chordNotes[index][1], chordNotes[index][2] },
                              72.0f / 127.0f);
@@ -529,7 +530,7 @@ private:
                     clip.name = name + " air";
                     clip.start = start;
                     clip.length = 4.0;
-                    clip.colour = juce::Colour(0xffb18cf2);
+                    clip.colour = Colour::trackViolet;
                     clip.notes.push_back(note(chordNotes[index][0] - 12, 0.0, 3.9, 58.0f / 127.0f));
                     clip.notes.push_back(note(chordNotes[index][1] - 12, 0.0, 3.9, 48.0f / 127.0f));
                     clip.notes.push_back(note(chordNotes[index][2], 0.0, 3.9, 42.0f / 127.0f));
@@ -538,11 +539,11 @@ private:
             }
         }
 
-        addTrack("Sub Bass", "Bass", juce::Colour(0xff68c9a6), 0.72f, std::move(bassClips),
+        addTrack("Sub Bass", "Bass", Colour::trackTeal, 0.72f, std::move(bassClips),
                  900.0f, 0.03f);
 
         {
-            addTrack("Night Keys", "Keys", juce::Colour(0xff7ea2ff), 0.58f, std::move(keyClips),
+            addTrack("Night Keys", "Keys", Colour::trackBlue, 0.58f, std::move(keyClips),
                      4200.0f, 0.2f);
 
             auto& keys = *tracks.back();
@@ -569,7 +570,7 @@ private:
                 clip.name = bar % 2 == 0 ? "Window motif" : "Window motif B";
                 clip.start = bar * 8.0;
                 clip.length = 8.0;
-                clip.colour = juce::Colour(0xfff37996);
+                clip.colour = Colour::trackRose;
 
                 for (int index = 0; index < 9; ++index)
                 {
@@ -581,18 +582,18 @@ private:
                 clips.push_back(clip);
             }
 
-            addTrack("Glass Lead", "Lead", juce::Colour(0xfff37996), 0.46f, std::move(clips),
+            addTrack("Glass Lead", "Lead", Colour::trackRose, 0.46f, std::move(clips),
                      6400.0f, 0.28f, 0.1f, 0.18f);
         }
 
-        addTrack("Air Pad", "Pad", juce::Colour(0xffb18cf2), 0.32f, std::move(padClips),
+        addTrack("Air Pad", "Pad", Colour::trackViolet, 0.32f, std::move(padClips),
                  1500.0f, 0.52f);
 
         {
             auto track = std::make_unique<Track>();
             track->name = "Audio 1";
             track->instrument = "Audio";
-            track->colour = juce::Colour(0xff93a0ad);
+            track->colour = Colour::trackSlate;
             track->gain.store(0.8f);
             track->reverbSend.store(0.08f);
             track->compressor.store(0.1f);

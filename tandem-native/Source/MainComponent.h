@@ -186,7 +186,7 @@ private:
         juce::Rectangle<int> colorBar, name, status, instrument, audioInput, armButton;
         juce::Rectangle<int> automationButton, clipCard, clipName, clipDelete;
         juce::Rectangle<int> clipFacts[3];
-        juce::Rectangle<int> swatches[7];
+        juce::Rectangle<int> swatches[Colour::trackPaletteSize];
         juce::Rectangle<int> eqBand[3];
         juce::Rectangle<int> moveUp, moveDown, duplicate, deleteTrack;
         std::vector<Slider> sliders;

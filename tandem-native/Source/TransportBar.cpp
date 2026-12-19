@@ -65,8 +65,8 @@ TransportBar::Hit TransportBar::hitAt(int x, int y) const
 void TransportBar::paint(juce::Graphics& g)
 {
     auto bounds = getLocalBounds();
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff171b22), 0.0f, 0.0f,
-                                           juce::Colour(0xff0d1015), 0.0f,
+    g.setGradientFill(juce::ColourGradient(Colour::panelRaised, 0.0f, 0.0f,
+                                           Colour::well, 0.0f,
                                            static_cast<float>(bounds.getHeight()), false));
     g.fillRect(bounds);
     g.setColour(Colour::line);
@@ -75,7 +75,7 @@ void TransportBar::paint(juce::Graphics& g)
     // Brand mark: four glowing bars in a rounded tile.
     juce::Rectangle<float> mark(18.0f, 18.0f, 32.0f, 32.0f);
     g.setGradientFill(juce::ColourGradient(Colour::accent.withAlpha(0.14f), mark.getX(), mark.getY(),
-                                           ui::accentBlue.withAlpha(0.04f), mark.getRight(),
+                                           Colour::selection.withAlpha(0.04f), mark.getRight(),
                                            mark.getBottom(), false));
     g.fillRoundedRectangle(mark, 8.0f);
     g.setColour(Colour::accent.withAlpha(0.22f));
@@ -89,8 +89,7 @@ void TransportBar::paint(juce::Graphics& g)
         const float barHeight = barHeights[index];
         juce::Rectangle<float> bar(mark.getCentreX() - 6.5f + static_cast<float>(index) * 5.0f,
                                    mark.getCentreY() - barHeight * 0.5f, 3.0f, barHeight);
-        g.setColour(juce::Colour(0xff4ec4ad).interpolatedWith(juce::Colour(0xff9cefe0), 0.6f)
-                        .withAlpha(barOpacities[index]));
+        g.setColour(Colour::accent.brighter(0.18f).withAlpha(barOpacities[index]));
         g.fillRoundedRectangle(bar, 1.5f);
     }
 
@@ -112,7 +111,7 @@ void TransportBar::paint(juce::Graphics& g)
     g.setColour(Colour::dim);
     g.setFont(ui::mono(7.0f));
     g.drawText("SESSION", 158, 14, 50, 10, juce::Justification::centredLeft, false);
-    g.setColour(juce::Colour(0xff5e9e8f));
+    g.setColour(Colour::accent.withAlpha(0.75f));
     g.setFont(ui::mono(5.5f));
     g.drawText("SAVED LOCALLY", 208, 14, 90, 10, juce::Justification::centredLeft, false);
     g.setColour(Colour::textSoft);
@@ -142,30 +141,28 @@ void TransportBar::paint(juce::Graphics& g)
     ui::drawIcon(g, Icon::stop, stopArea.toFloat().reduced(8.0f),
                  hovered == Hit::stop ? Colour::text : Colour::muted, 1.4f);
 
-    g.setColour(juce::Colour(0xffa56c73));
     ui::drawIcon(g, Icon::record, recordArea.toFloat().reduced(9.0f),
-                 engine.isRecording() ? juce::Colour(0xffff8b99)
-                                      : (hovered == Hit::record ? juce::Colour(0xffff8b99)
-                                                                : juce::Colour(0xffa56c73)),
+                 engine.isRecording() || hovered == Hit::record ? Colour::record
+                                                                : Colour::danger.withAlpha(0.7f),
                  1.4f);
 
-    // Play button tile.
+    // Play button tile: Next cyan highlight on a flat Sonar-style tile.
     juce::Rectangle<float> playTile = playArea.toFloat();
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff8df0dc), playTile.getX(), playTile.getY(),
-                                           juce::Colour(0xff5acab3), playTile.getRight(),
-                                           playTile.getBottom(), false));
-    g.fillRoundedRectangle(playTile, 10.0f);
-    g.setColour(juce::Colour(0xff06251f));
+    g.setGradientFill(juce::ColourGradient(Colour::accent.brighter(0.18f), playTile.getX(),
+                                           playTile.getY(), Colour::accent.darker(0.12f),
+                                           playTile.getRight(), playTile.getBottom(), false));
+    g.fillRoundedRectangle(playTile, 7.0f);
+    g.setColour(Colour::bg);
     ui::drawIcon(g, engine.isPlaying() ? Icon::pause : Icon::play,
-                 playTile.reduced(engine.isPlaying() ? 11.0f : 10.0f), juce::Colour(0xff06251f), 1.4f);
+                 playTile.reduced(engine.isPlaying() ? 11.0f : 10.0f), Colour::bg, 1.4f);
 
     // Clock panel.
     const int clockWidth = compactLayout() ? 160 : 172;
     const auto clockArea =
         juce::Rectangle<int>(boundsFor(Hit::loop).getX() - 12 - clockWidth, 13, clockWidth, 42);
-    g.setColour(juce::Colour(0xff0b0e12));
+    g.setColour(Colour::well);
     g.fillRoundedRectangle(clockArea.toFloat(), 6.0f);
-    g.setColour(juce::Colour(0xff242b34));
+    g.setColour(Colour::lineSoft);
     g.drawRoundedRectangle(clockArea.toFloat(), 6.0f, 1.0f);
 
     const auto tokens = juce::StringArray::fromTokens(clockText, " ", "");
@@ -175,47 +172,47 @@ void TransportBar::paint(juce::Graphics& g)
     const auto timeText = tokens.size() > 3 ? tokens[3] : "0:00.00";
 
     const int clockX = clockArea.getX() + 10;
-    g.setColour(juce::Colour(0xff57616e));
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(6.0f));
     g.drawText("BAR", clockX, clockArea.getY() + 6, 22, 10, juce::Justification::centredLeft, false);
     g.setColour(Colour::accent);
     g.setFont(ui::mono(16.0f, true));
     g.drawText(barText, clockX + 26, clockArea.getY() + 3, 42, 20, juce::Justification::centredLeft,
                false);
-    g.setColour(juce::Colour(0xff3d4652));
+    g.setColour(Colour::faint);
     g.setFont(ui::mono(9.0f));
     g.drawText(juce::CharPointer_UTF8("\xc2\xb7"), clockX + 66, clockArea.getY() + 7, 10, 12,
                juce::Justification::centred, false);
-    g.setColour(juce::Colour(0xffaab5c0));
+    g.setColour(Colour::textSoft);
     g.setFont(ui::mono(11.0f));
     g.drawText(beatText, clockX + 74, clockArea.getY() + 6, 22, 14, juce::Justification::centredLeft,
                false);
-    g.setColour(juce::Colour(0xff3d4652));
+    g.setColour(Colour::faint);
     g.drawText(juce::CharPointer_UTF8("\xc2\xb7"), clockX + 94, clockArea.getY() + 7, 10, 12,
                juce::Justification::centred, false);
-    g.setColour(juce::Colour(0xffaab5c0));
+    g.setColour(Colour::textSoft);
     g.drawText(tickText, clockX + 102, clockArea.getY() + 6, 34, 14, juce::Justification::centredLeft,
                false);
 
-    g.setColour(juce::Colour(0xff5f6b78));
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(7.0f));
     g.drawText("TIME", clockX, clockArea.getY() + 23, 30, 10, juce::Justification::centredLeft, false);
     g.drawText(timeText, clockX + 34, clockArea.getY() + 23, 80, 10, juce::Justification::centredLeft,
                false);
 
-    // Loop and click pills.
+    // Loop and click pills: Sonar amber for active states.
     auto paintPill = [&](juce::Rectangle<int> area, Icon icon, const juce::String& text, bool active,
                          bool hover)
     {
-        const auto base = active ? Colour::accent.withAlpha(0.09f) : juce::Colour(0xff11151a);
-        const auto border = active ? Colour::accent.withAlpha(0.34f)
-                                   : (hover ? juce::Colour(0xff36404d) : juce::Colour(0xff252c35));
-        const auto content = active ? Colour::accent : (hover ? Colour::textSoft : juce::Colour(0xff6f7a87));
+        const auto base = active ? Colour::amber.withAlpha(0.13f) : Colour::control;
+        const auto border = active ? Colour::amber.withAlpha(0.46f)
+                                   : (hover ? Colour::faint : Colour::line);
+        const auto content = active ? Colour::amber : (hover ? Colour::textSoft : Colour::muted);
 
         g.setColour(base);
-        g.fillRoundedRectangle(area.toFloat(), 5.0f);
+        g.fillRoundedRectangle(area.toFloat(), 4.0f);
         g.setColour(border);
-        g.drawRoundedRectangle(area.toFloat(), 5.0f, 1.0f);
+        g.drawRoundedRectangle(area.toFloat(), 4.0f, 1.0f);
         ui::drawIcon(g, icon, juce::Rectangle<float>(static_cast<float>(area.getX() + 7),
                                                      static_cast<float>(area.getY() + 6), 15.0f, 15.0f),
                      content, 1.3f);
@@ -235,7 +232,7 @@ void TransportBar::paint(juce::Graphics& g)
     g.setColour(Colour::dim);
     g.setFont(ui::mono(7.0f));
     g.drawText("TEMPO", tempoArea.getX(), 12, 60, 10, juce::Justification::centredLeft, false);
-    g.setColour(juce::Colour(0xffdbe3ea));
+    g.setColour(Colour::text);
     g.setFont(ui::mono(15.0f, true));
     g.drawText(juce::String(static_cast<int>(std::round(project.bpm.load()))), tempoArea.getX(), 25,
                40, 20, juce::Justification::centredLeft, false);
@@ -255,12 +252,12 @@ void TransportBar::paint(juce::Graphics& g)
     auto paintAction = [&](juce::Rectangle<int> area, const juce::String& text, Icon icon,
                            juce::Colour iconColour, bool busy)
     {
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff1b2028), 0.0f,
+        g.setGradientFill(juce::ColourGradient(Colour::controlHover, 0.0f,
                                                static_cast<float>(area.getY()),
-                                               juce::Colour(0xff151920), 0.0f,
+                                               Colour::control, 0.0f,
                                                static_cast<float>(area.getBottom()), false));
         g.fillRoundedRectangle(area.toFloat(), 6.0f);
-        g.setColour(busy ? ui::accentBlue.withAlpha(0.36f) : juce::Colour(0xff2c343e));
+        g.setColour(busy ? Colour::selection.withAlpha(0.36f) : Colour::line);
         g.drawRoundedRectangle(area.toFloat(), 6.0f, 1.0f);
         if (area.getWidth() < 60)
         {
@@ -278,15 +275,15 @@ void TransportBar::paint(juce::Graphics& g)
     };
 
     paintAction(boundsFor(Hit::import), "IMPORT AUDIO", Icon::upload, Colour::accent, false);
-    paintAction(boundsFor(Hit::exportWav), "EXPORT WAV", Icon::download, ui::accentBlue, false);
+    paintAction(boundsFor(Hit::exportWav), "EXPORT WAV", Icon::download, Colour::selection, false);
 
     auto paintSquare = [&](juce::Rectangle<int> area, Icon icon, bool hover)
     {
-        g.setColour(hover ? juce::Colour(0xff1a2028) : juce::Colour(0xff14191f));
+        g.setColour(hover ? Colour::controlHover : Colour::control);
         g.fillRoundedRectangle(area.toFloat(), 6.0f);
-        g.setColour(hover ? juce::Colour(0xff46515d) : juce::Colour(0xff2c343e));
+        g.setColour(hover ? Colour::lineStrong : Colour::line);
         g.drawRoundedRectangle(area.toFloat(), 6.0f, 1.0f);
-        ui::drawIcon(g, icon, area.toFloat().reduced(9.0f), hover ? Colour::accent : juce::Colour(0xff788491),
+        ui::drawIcon(g, icon, area.toFloat().reduced(9.0f), hover ? Colour::accent : Colour::muted,
                      1.3f);
     };
 

@@ -716,7 +716,7 @@ private:
         auto track = std::make_unique<tandem::Track>();
         track->name = "ARA test";
         track->instrument = "Audio";
-        track->colour = juce::Colour(0xff68c9a6);
+        track->colour = tandem::Colour::trackTeal;
         track->gain.store(1.0f);
 
         tandem::Clip clip;
@@ -3715,49 +3715,182 @@ end)
 
             // Cakewalk Sonar .cwp
             {
-                const auto putPrefixed = [](std::vector<uint8_t>& content, size_t offset,
-                                            const char* text)
+                auto addChunk = [](Bytes& out, uint32_t id, const Bytes& payload)
                 {
-                    const uint32_t len = static_cast<uint32_t>(std::strlen(text)) + 1;
-                    content[offset] = static_cast<uint8_t>(len & 0xff);
-                    content[offset + 1] = static_cast<uint8_t>((len >> 8) & 0xff);
-                    content[offset + 2] = static_cast<uint8_t>((len >> 16) & 0xff);
-                    content[offset + 3] = static_cast<uint8_t>((len >> 24) & 0xff);
-                    std::memcpy(content.data() + offset + 4, text, len);
+                    out.u32le(static_cast<uint32_t>(12 + payload.d.size()));
+                    out.u32le(0);
+                    out.u32le(id);
+                    out.d.insert(out.d.end(), payload.d.begin(), payload.d.end());
                 };
-                Bytes cwp;
-                cwp.zeros(128);
-                std::memcpy(cwp.d.data() + 24, "Cakewalk_SONAR", 14);
-                const size_t blockContentSize = 1100;
-                const size_t baseOffset = 128 + 14 * 3;
-                const size_t blockSpan = 4 + blockContentSize;
-                for (uint32_t index = 0; index < 3; ++index)
+                auto addCString = [](Bytes& out, const char* text)
                 {
-                    cwp.u8(0x03);
-                    cwp.u8(0x10);
-                    cwp.u32le(index);
-                    cwp.u64le(baseOffset + index * blockSpan);
-                }
-                for (uint32_t index = 0; index < 3; ++index)
+                    const uint32_t length = static_cast<uint32_t>(std::strlen(text) + 1);
+                    out.u32le(length);
+                    out.raw(text, length);
+                };
+                auto addNoteEvent = [](Bytes& out, uint32_t tick, uint8_t pitch, uint8_t velocity,
+                                       uint32_t duration)
                 {
-                    std::vector<uint8_t> content(blockContentSize, 0);
-                    if (index == 0)
+                    out.u32le(tick);
+                    out.u16le(0xffff);
+                    out.u8(0x90);
+                    out.u8(pitch);
+                    out.u8(velocity);
+                    out.u32le(duration);
+                    out.zeros(4);
+                };
+                auto addLyricEvent = [](Bytes& out, uint32_t tick, const char* text)
+                {
+                    out.u32le(tick);
+                    out.u16le(0xffff);
+                    out.u8(0x02);
+                    const uint32_t length = static_cast<uint32_t>(std::strlen(text) + 1);
+                    out.u32le(length);
+                    out.raw(text, length);
+                    out.zeros(2);
+                };
+                auto addEventArrayHeader = [](Bytes& out, uint32_t count, bool standardMarker)
+                {
+                    out.u8(0x01);
+
+                    if (standardMarker)
                     {
-                        putPrefixed(content, 300, "-----");
-                        putPrefixed(content, 500, "None");
-                        putPrefixed(content, 720, "Drums");
-                    }
-                    else if (index == 1)
-                    {
-                        putPrefixed(content, 760, "Lead");
+                        out.u32le(0xffffffffu);
                     }
                     else
                     {
-                        putPrefixed(content, 300, "Tempo");
+                        out.u8(0x12);
+                        out.u8(0x34);
+                        out.u8(0x56);
+                        out.u8(0x78);
                     }
-                    cwp.u32le(static_cast<uint32_t>(blockContentSize));
-                    cwp.d.insert(cwp.d.end(), content.begin(), content.end());
+
+                    out.u32le(count);
+                    out.zeros(2);
+                };
+                auto addClip = [&](Bytes& trackPayload, int32_t startTick, int32_t slipTick,
+                                   int32_t lengthTicks, bool inclusive, bool standardMarker,
+                                   const Bytes& events, uint32_t eventCount)
+                {
+                    Bytes clip;
+                    clip.zeros(10);
+                    clip.u32le(static_cast<uint32_t>(startTick));
+                    clip.zeros(8);
+                    clip.u32le(static_cast<uint32_t>(slipTick));
+                    clip.zeros(6);
+                    clip.u16le(inclusive ? 1 : 0);
+                    clip.u32le(static_cast<uint32_t>(lengthTicks));
+                    clip.zeros(10);
+                    addEventArrayHeader(clip, eventCount, standardMarker);
+                    clip.d.insert(clip.d.end(), events.d.begin(), events.d.end());
+                    addChunk(trackPayload, 0x10100000u, clip);
+                };
+                auto addTrackName = [&](Bytes& trackPayload, const char* name)
+                {
+                    Bytes group;
+                    addChunk(trackPayload, 0x100b0005u, group);
+                    addCString(trackPayload, name);
+                };
+                auto addTrackProps = [&](Bytes& trackPayload, int32_t port, int32_t channel,
+                                         const char* audioPath)
+                {
+                    Bytes props;
+                    props.u32le(static_cast<uint32_t>(port));
+                    props.u32le(static_cast<uint32_t>(channel));
+                    props.zeros(64);
+
+                    if (audioPath != nullptr)
+                    {
+                        const size_t length = std::strlen(audioPath) + 1;
+                        props.raw(audioPath, length);
+                    }
+
+                    addChunk(trackPayload, 0x100b0000u, props);
+                };
+                Bytes cwp;
+                cwp.zeros(24);
+                cwp.raw("Cakewalk_SONAR\x1a", 15);
+                cwp.zeros(64);
+                cwp.u32le(960);
+                cwp.zeros(20);
+                addCString(cwp, "CWP Song");
+                addCString(cwp, "CWP Subtitle");
+                addCString(cwp, "CWP Instructions");
+                addCString(cwp, "CWP Artist");
+                addCString(cwp, "CWP Copyright");
+                addCString(cwp, "cwp,sonar");
+                addCString(cwp, "CWP project notes");
+                const size_t infoEnd = cwp.d.size();
+
+                {
+                    Bytes tempo;
+                    tempo.u32le(2);
+                    tempo.u32le(13200);
+                    tempo.u32le(0);
+                    tempo.u32le(12000);
+                    tempo.u32le(960);
+                    addChunk(cwp, 0x10120002u, tempo);
                 }
+
+                {
+                    Bytes meter;
+                    meter.u32le(2);
+                    meter.u32le(5);
+                    meter.u8(6);
+                    meter.u8(2);
+                    meter.u8(0);
+                    meter.u32le(1);
+                    meter.u8(3);
+                    meter.u8(2);
+                    meter.u8(0);
+                    addChunk(cwp, 0x100d0000u, meter);
+                }
+
+                {
+                    Bytes trackPayload;
+                    addTrackProps(trackPayload, 0, 0, "C:\\Audio\\kick.wav");
+                    addTrackName(trackPayload, "Drums");
+                    Bytes events;
+                    addNoteEvent(events, 0, 60, 100, 480);
+                    addNoteEvent(events, 960, 64, 80, 240);
+                    addLyricEvent(events, 480, "Hello");
+                    addClip(trackPayload, 480, 0, 1920, false, true, events, 3);
+                    addChunk(cwp, 0x10030000u, trackPayload);
+                    cwp.zeros(4);
+                }
+
+                const size_t secondTrackStart = cwp.d.size();
+
+                {
+                    Bytes trackPayload;
+                    addTrackProps(trackPayload, 0, 1, nullptr);
+                    addTrackName(trackPayload, "Caf\xe9");
+
+                    {
+                        Bytes events;
+                        addNoteEvent(events, 0, 67, 90, 480);
+                        addNoteEvent(events, 960, 69, 90, 480);
+                        addClip(trackPayload, 0, 0, 960, false, true, events, 2);
+                    }
+
+                    {
+                        Bytes events;
+                        addNoteEvent(events, 0, 70, 70, 240);
+                        addNoteEvent(events, 480, 71, 70, 240);
+                        addNoteEvent(events, 1440, 72, 70, 240);
+                        addClip(trackPayload, 1920, 480, 960, true, false, events, 3);
+                    }
+
+                    {
+                        Bytes events;
+                        addNoteEvent(events, 240, 74, 80, 240);
+                        addClip(trackPayload, 2880, 240, 480, false, true, events, 1);
+                    }
+
+                    addChunk(cwp, 0x10030000u, trackPayload);
+                    cwp.zeros(4);
+                }
+
                 const auto f = importDir.getChildFile("tandem-import.cwp");
                 writeBytes(f, cwp);
                 tandem::Project p;
@@ -3766,11 +3899,97 @@ end)
                 checkImport(loadedCwp, "cwp loads");
                 if (loadedCwp)
                 {
-                    checkImport(p.tracks.size() == 2 && p.tracks[0]->name == "Drums"
-                                    && p.tracks[1]->name == "Lead"
+                    checkImport(p.name == "CWP Song" && p.metadata.artist == "CWP Artist"
+                                    && p.metadata.copyright == "CWP Copyright"
+                                    && p.metadata.notes.contains("CWP project notes")
                                     && p.metadata.notes.contains("Cakewalk Sonar (.cwp)"),
-                                "cwp partial import");
+                                "cwp info");
+                    checkImport(std::abs(p.bpm.load() - 132.0) < 0.001
+                                    && p.beatsPerBar.load() == 3,
+                                "cwp tempo/meter");
+                    checkImport(p.tracks.size() == 2 && p.tracks[0]->name == "Drums"
+                                    && p.tracks[1]->name == juce::String::fromUTF8("Caf\xc3\xa9")
+                                    && p.tracks[0]->instrument == "Cakewalk Sonar",
+                                "cwp tracks");
+                    if (p.tracks.size() == 2)
+                    {
+                        checkImport(p.tracks[0]->clips.size() == 1
+                                        && p.tracks[0]->clips[0].notes.size() == 2
+                                        && std::abs(p.tracks[0]->clips[0].start - 0.5) < 0.001
+                                        && std::abs(p.tracks[0]->clips[0].length - 2.0) < 0.001
+                                        && p.tracks[0]->clips[0].notes[0].pitch == 60
+                                        && std::abs(p.tracks[0]->clips[0].notes[0].velocity - 100.0f / 127.0f)
+                                               < 0.001f
+                                        && std::abs(p.tracks[0]->clips[0].notes[0].start) < 0.001
+                                        && std::abs(p.tracks[0]->clips[0].notes[0].length - 0.5) < 0.001
+                                        && p.tracks[0]->clips[0].notes[1].pitch == 64
+                                        && std::abs(p.tracks[0]->clips[0].notes[1].start - 1.0) < 0.001
+                                        && std::abs(p.tracks[0]->clips[0].notes[1].length - 0.25) < 0.001,
+                                    "cwp clip notes");
+                        checkImport(p.tracks[1]->clips.size() == 3
+                                        && std::abs(p.tracks[1]->clips[0].start) < 0.001
+                                        && p.tracks[1]->clips[0].notes.size() == 1
+                                        && p.tracks[1]->clips[0].notes[0].pitch == 67
+                                        && std::abs(p.tracks[1]->clips[1].start - 2.5) < 0.001
+                                        && p.tracks[1]->clips[1].notes.size() == 2
+                                        && p.tracks[1]->clips[1].notes[0].pitch == 71
+                                        && std::abs(p.tracks[1]->clips[1].notes[0].start) < 0.001
+                                        && p.tracks[1]->clips[1].notes[1].pitch == 72
+                                        && std::abs(p.tracks[1]->clips[1].notes[1].start - 1.0) < 0.001
+                                        && std::abs(p.tracks[1]->clips[1].length - 1.25) < 0.001
+                                        && std::abs(p.tracks[1]->clips[2].start - 3.25) < 0.001
+                                        && std::abs(p.tracks[1]->clips[2].length - 0.5) < 0.001
+                                        && p.tracks[1]->clips[2].notes.size() == 1
+                                        && p.tracks[1]->clips[2].notes[0].pitch == 74
+                                        && std::abs(p.tracks[1]->clips[2].notes[0].start) < 0.001,
+                                    "cwp clip trim and positions");
+                    }
+                    checkImport(p.metadata.lyrics == "Hello"
+                                    && p.metadata.notes.contains("C:\\Audio\\kick.wav"),
+                                "cwp lyrics and audio references");
                 }
+
+                {
+                    Bytes oldCwp;
+                    oldCwp.zeros(24);
+                    oldCwp.raw("Cakewalk SONAR\x1a", 15);
+                    oldCwp.zeros(64);
+                    Bytes oldTempo;
+                    oldTempo.zeros(24);
+                    oldTempo.u32le(1);
+                    oldTempo.u32le(9600);
+                    oldTempo.u32le(0);
+                    addChunk(oldCwp, 0x10120000u, oldTempo);
+                    const auto oldFile = importDir.getChildFile("tandem-import-old.cwp");
+                    writeBytes(oldFile, oldCwp);
+                    tandem::Project oldProject;
+                    juce::String oldError;
+                    const bool oldLoaded = tandem::ProjectIO::load(oldProject, oldFile, oldError);
+                    checkImport(oldLoaded && std::abs(oldProject.bpm.load() - 96.0) < 0.001,
+                                "cwp old tempo map");
+                }
+
+                auto checkCwpTruncation = [&](size_t length, const char* label)
+                {
+                    Bytes truncatedCwp;
+                    truncatedCwp.d.assign(cwp.d.begin(),
+                                          cwp.d.begin() + static_cast<std::ptrdiff_t>(length));
+                    const auto truncatedFile = importDir.getChildFile(
+                        "tandem-import-truncated-" + juce::String(static_cast<int>(length))
+                        + ".cwp");
+                    writeBytes(truncatedFile, truncatedCwp);
+                    tandem::Project badProject;
+                    badProject.name = "Keep CWP";
+                    juce::String badError;
+                    const bool badLoaded = tandem::ProjectIO::load(badProject, truncatedFile, badError);
+                    checkImport(!badLoaded && badProject.name == "Keep CWP"
+                                    && badError.contains("damaged"),
+                                label);
+                };
+                checkCwpTruncation(80, "cwp header truncated rejected");
+                checkCwpTruncation(infoEnd, "cwp info-only truncated rejected");
+                checkCwpTruncation(secondTrackStart + (cwp.d.size() - secondTrackStart) / 2,
+                                   "cwp mid-track truncated rejected");
             }
 
             // Cakewalk Next .cnp
