@@ -1791,7 +1791,9 @@ void MainComponent::showPluginMenu(int trackIndex)
 
     juce::Component::SafePointer<MainComponent> safe(this);
     menu.showMenuAsync(juce::PopupMenu::Options(),
-                       [safe, trackIndex, instrumentTypes, effectTypes, aaxEntries](int result)
+                       [safe, trackIndex, instrumentTypes, effectTypes, aaxEntries,
+                        rescanId, openInstrumentId, removeInstrumentId, openEffectId,
+                        removeEffectId, instrumentBase, effectBase, aaxBase](int result)
     {
         if (safe == nullptr || result == 0)
             return;

@@ -1,5 +1,6 @@
 #include "ClapPluginFormat.h"
 #include <clap/clap.h>
+#include <algorithm>
 #include <cstring>
 #include <set>
 #include <thread>
@@ -200,7 +201,7 @@ int64_t CLAP_ABI stateRead(const clap_istream_t* stream, void* buffer, uint64_t 
         return -1;
 
     const size_t remaining = reader->position < reader->size ? reader->size - reader->position : 0;
-    const size_t amount = static_cast<size_t>(juce::jmin<uint64_t>(size, remaining));
+    const size_t amount = static_cast<size_t>(std::min<uint64_t>(size, remaining));
 
     if (amount > 0)
     {
@@ -1082,7 +1083,7 @@ private:
         }
         else
         {
-            const uint32_t copyCount = juce::jmin<uint32_t>(
+            const uint32_t copyCount = std::min<uint32_t>(
                 totalOutputChannels, static_cast<uint32_t>(bufferChannels));
 
             for (uint32_t channel = 0; channel < copyCount; ++channel)
@@ -1414,8 +1415,8 @@ juce::FileSearchPath ClapPluginFormat::getDefaultLocationsToSearch()
             .getChildFile("Library/Audio/Plug-Ins/CLAP"));
     add(juce::File("/Library/Audio/Plug-Ins/CLAP"));
 #elif JUCE_WINDOWS
-    add(juce::File::getSpecialLocation(juce::File::commonProgramFilesDirectory).getChildFile("CLAP"));
-    add(juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+    add(juce::File::getSpecialLocation(juce::File::windowsProgramFilesCommon).getChildFile("CLAP"));
+    add(juce::File::getSpecialLocation(juce::File::windowsLocalAppData)
             .getChildFile("Programs/Common/CLAP"));
 #else
     add(juce::File::getSpecialLocation(juce::File::userHomeDirectory).getChildFile(".clap"));
