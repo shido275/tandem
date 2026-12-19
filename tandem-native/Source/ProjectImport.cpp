@@ -3768,7 +3768,7 @@ bool importCakewalkWrk(Project& project, const juce::File& file, const juce::Mem
                     local += 4;
                     const auto before = parsedNotes.size();
                     parseWrkNoteArray(payload, payloadSize, local, trackNo, tracks, division,
-                                      parsedNotes, static_cast<int>(juce::jmin<uint32_t>(eventCount, 100000)));
+                                      parsedNotes, static_cast<int>(std::min<uint32_t>(eventCount, 100000)));
 
                     if (name.isNotEmpty())
                         tracks[trackNo].name = name;
@@ -3798,7 +3798,7 @@ bool importCakewalkWrk(Project& project, const juce::File& file, const juce::Mem
                     const uint32_t eventCount = le32(payload + local);
                     local += 4;
                     parseWrkNoteArray(payload, payloadSize, local, trackNo, tracks, division,
-                                      parsedNotes, static_cast<int>(juce::jmin<uint32_t>(eventCount, 100000)));
+                                      parsedNotes, static_cast<int>(std::min<uint32_t>(eventCount, 100000)));
 
                     if (name.isNotEmpty())
                         tracks[trackNo].name = name;
@@ -4192,7 +4192,7 @@ bool parseCwpMeterMap(const uint8_t* bytes, size_t size, const CwpChunks& chunks
         for (uint32_t i = 0; i < count; ++i)
         {
             const size_t entry = base + 4 + static_cast<size_t>(i) * 7;
-            const uint32_t measure = juce::jmax<uint32_t>(1, le32(bytes + entry));
+            const uint32_t measure = std::max<uint32_t>(1, le32(bytes + entry));
             const uint8_t numerator = bytes[entry + 4];
             const uint8_t denominatorPower = bytes[entry + 5];
 
@@ -4302,7 +4302,7 @@ bool importCakewalkCwp(Project& project, const juce::File& file, const juce::Mem
     }
 
     bool signatureFound = false;
-    const size_t signatureScan = juce::jmin<size_t>(size, 64);
+    const size_t signatureScan = size < 64 ? size : 64;
 
     for (size_t i = 0; i + 14 <= signatureScan; ++i)
     {
@@ -4373,7 +4373,7 @@ bool importCakewalkCwp(Project& project, const juce::File& file, const juce::Mem
     {
         const auto& trackChunk = outerTracks[trackIndex];
         const size_t trackStart = trackChunk.position;
-        const size_t trackEnd = juce::jmin<size_t>(size, trackChunk.position + trackChunk.size + 4);
+        const size_t trackEnd = std::min<size_t>(size, trackChunk.position + trackChunk.size + 4);
         int port = -1;
         bool hasProperties = false;
 
@@ -4490,9 +4490,9 @@ bool importCakewalkCwp(Project& project, const juce::File& file, const juce::Mem
                         Note note;
                         note.pitch = juce::jlimit(0, 127, pitch);
                         note.velocity = static_cast<float>(velocity) / 127.0f;
-                        note.start = static_cast<double>(juce::jmax<int64_t>(0, relativeTick))
+                        note.start = static_cast<double>(std::max<int64_t>(0, relativeTick))
                                      / kCwpTicksPerBeat;
-                        note.length = static_cast<double>(juce::jmax<uint32_t>(duration, 1u))
+                        note.length = static_cast<double>(std::max<uint32_t>(duration, 1u))
                                       / kCwpTicksPerBeat;
                         maxNoteEnd = juce::jmax(maxNoteEnd, note.start + note.length);
                         notes.push_back(note);
@@ -4543,7 +4543,7 @@ bool importCakewalkCwp(Project& project, const juce::File& file, const juce::Mem
                 + (hasWindow ? static_cast<int64_t>(slipTick) : 0);
             Clip clip;
             clip.name = "MIDI clip";
-            clip.start = static_cast<double>(juce::jmax<int64_t>(0, clipStartTicks))
+            clip.start = static_cast<double>(std::max<int64_t>(0, clipStartTicks))
                          / kCwpTicksPerBeat;
             clip.length = juce::jmax(
                 0.01, juce::jmax(clipLengthTicks > 0
