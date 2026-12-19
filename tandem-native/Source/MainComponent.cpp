@@ -1,6 +1,7 @@
 #include "MainComponent.h"
 #include "PreferencesComponent.h"
 #include "ProjectIO.h"
+#include "ProjectImport.h"
 #include "UiKit.h"
 
 namespace tandem
@@ -55,6 +56,8 @@ MainComponent::MainComponent()
     addChildComponent(automation);
     addChildComponent(settingsPanel);
     addChildComponent(modulations);
+    addChildComponent(projectData);
+    addChildComponent(scripts);
 
     transport.onFileMenu = [this] { showFileMenu(); };
     transport.onRecord = [this] { toggleRecording(); };
@@ -137,6 +140,7 @@ MainComponent::MainComponent()
                                  / (60.0 / juce::jmax(20.0, safe->project.bpm.load()));
 
             Clip clip;
+            clip.id = juce::Uuid().toString();
             clip.name = file.getFileNameWithoutExtension();
             clip.start = safe->engine.position();
             clip.length = juce::jmax(0.25, beats);
@@ -183,7 +187,7 @@ MainComponent::MainComponent()
         auto track = std::make_unique<Track>();
         track->name = "Instrument " + juce::String(static_cast<int>(project.tracks.size()));
         track->instrument = "Keys";
-        track->colour = ui::trackColours[project.tracks.size() % 7];
+        track->colour = Colour::trackPalette[project.tracks.size() % Colour::trackPaletteSize];
 
         {
             const juce::SpinLock::ScopedLockType lock(project.structureLock);
@@ -211,6 +215,7 @@ MainComponent::MainComponent()
 
         pushUndo();
         Clip clip;
+        clip.id = juce::Uuid().toString();
         clip.name = "New clip";
         clip.start = engine.position();
         clip.length = 4.0;
@@ -248,6 +253,7 @@ MainComponent::MainComponent()
 
         pushUndo();
         Clip right = clip;
+        right.id = juce::Uuid().toString();
         right.name = clip.name + " B";
         right.start = clip.start + cut;
         right.length = clip.length - cut;
@@ -279,6 +285,7 @@ MainComponent::MainComponent()
 
         pushUndo();
         Clip copy = track.clips[static_cast<size_t>(clipIndex)];
+        copy.id = juce::Uuid().toString();
         copy.start += copy.length;
         copy.name += " copy";
 
@@ -306,6 +313,7 @@ MainComponent::MainComponent()
     inspector.onDuplicateTrack = [this] { duplicateTrack(inspector.getTrackIndex()); };
     inspector.onDeleteTrack = [this] { deleteTrack(inspector.getTrackIndex()); };
     inspector.onRenameTrack = [this] { renameTrack(inspector.getTrackIndex()); };
+    inspector.onPluginRequested = [this](int trackIndex) { showPluginMenu(trackIndex); };
 
     mixer.onBeforeEdit = [this] { pushUndo(); };
     mixer.onChanged = [this] { markChanged(); };
@@ -329,6 +337,98 @@ MainComponent::MainComponent()
 
     modulations.onBeforeEdit = [this] { pushUndo(); };
     modulations.onChanged = [this] { markChanged(); };
+    projectData.onBeforeEdit = [this] { pushUndo(); };
+    projectData.onChanged = [this]
+    {
+        markChanged();
+        transport.refresh();
+    };
+
+    reaScripts.setHost({
+        [this]
+        {
+            return engine.position() * 60.0 / juce::jmax(20.0, project.bpm.load());
+        },
+        [this](double seconds)
+        {
+            engine.seek(seconds * juce::jmax(20.0, project.bpm.load()) / 60.0);
+            transport.refresh();
+            arrangement.repaint();
+        },
+        [this] { return engine.isPlaying() ? 1 : 0; },
+        [this]
+        {
+            engine.play(engine.position());
+            transport.refresh();
+            arrangement.repaint();
+        },
+        [this]
+        {
+            engine.togglePlay();
+            transport.refresh();
+            arrangement.repaint();
+        },
+        [this]
+        {
+            engine.stop();
+            transport.refresh();
+            arrangement.repaint();
+        },
+        [this] { dirty = false; },
+        [this](const juce::String& title,
+               const juce::StringArray& captions,
+               const juce::StringArray& initialValues,
+               juce::StringArray& values)
+        {
+            const int count = captions.size();
+
+            if (count <= 0)
+                return false;
+
+            juce::AlertWindow window(title.isNotEmpty() ? title : "Script input",
+                                     "Enter values for the script.",
+                                     juce::MessageBoxIconType::NoIcon,
+                                     this);
+
+            for (int index = 0; index < count; ++index)
+            {
+                juce::String caption = captions[index];
+                const bool password = caption.startsWithChar('*');
+
+                if (password)
+                    caption = caption.substring(1);
+
+                if (caption.isEmpty())
+                    caption = "Value " + juce::String(index + 1);
+
+                window.addTextEditor("input" + juce::String(index),
+                                     initialValues[index],
+                                     caption,
+                                     password);
+            }
+
+            window.addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+            window.addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+
+            if (window.runModalLoop() != 1)
+                return false;
+
+            values.clear();
+
+            for (int index = 0; index < count; ++index)
+                values.add(window.getTextEditorContents("input" + juce::String(index)));
+
+            return true;
+        }
+    });
+
+    scripts.onBeforeRun = [this]
+    {
+        pushUndo();
+        engine.stop();
+        closeAllPluginEditors();
+    };
+    scripts.onAfterRun = [this] { refreshAfterScript(); };
 
     pluginHost.startScan();
 
@@ -347,6 +447,11 @@ MainComponent::~MainComponent()
 {
     stopTimer();
     pluginWindows.clear();
+    engine.stop();
+
+    for (auto& track : project.tracks)
+        pluginHost.unloadAll(*track);
+
     engine.shutdown();
     setLookAndFeel(nullptr);
 }
@@ -365,8 +470,11 @@ int MainComponent::dockHeight() const
     if (tab == EditorTab::settings)
         return 404;
 
-    if (tab == EditorTab::modulations)
+    if (tab == EditorTab::modulations || tab == EditorTab::scripts)
         return 338;
+
+    if (tab == EditorTab::projectData)
+        return 404;
 
     return ui::dockHeight;
 }
@@ -395,7 +503,7 @@ juce::Rectangle<int> MainComponent::arrangementBounds() const
 
 juce::Rectangle<int> MainComponent::tabBounds(int index) const
 {
-    const int widths[5] = { 88, 138, 128, 96, 118 };
+    const int widths[7] = { 88, 138, 128, 96, 118, 96, 126 };
     int x = dockBounds().getX();
 
     for (int tabIndex = 0; tabIndex < index; ++tabIndex)
@@ -406,16 +514,16 @@ juce::Rectangle<int> MainComponent::tabBounds(int index) const
 
 void MainComponent::paint(juce::Graphics& g)
 {
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff080a0d), 0.0f, 0.0f,
-                                           juce::Colour(0xff0b0e12), 0.0f,
+    g.setGradientFill(juce::ColourGradient(Colour::bg, 0.0f, 0.0f,
+                                           Colour::well, 0.0f,
                                            static_cast<float>(getHeight()), false));
     g.fillAll();
 
     // Dock tab strip.
     const auto tabs = dockBounds().withHeight(ui::dockTabsHeight);
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff11151a), 0.0f,
+    g.setGradientFill(juce::ColourGradient(Colour::panel, 0.0f,
                                            static_cast<float>(tabs.getY()),
-                                           juce::Colour(0xff0d1015), 0.0f,
+                                           Colour::well, 0.0f,
                                            static_cast<float>(tabs.getBottom()), false));
     g.fillRect(tabs);
     g.setColour(Colour::line);
@@ -423,11 +531,14 @@ void MainComponent::paint(juce::Graphics& g)
     g.setColour(Colour::line);
     g.fillRect(0, dockBounds().getY(), getWidth(), 1);
 
-    const int activeIndex = tab == EditorTab::mixer ? 0 : tab == EditorTab::pianoRoll ? 1
+    const int activeIndex = tab == EditorTab::mixer ? 0
+                             : tab == EditorTab::pianoRoll ? 1
                              : tab == EditorTab::automation ? 2
-                             : tab == EditorTab::settings ? 3 : 4;
+                             : tab == EditorTab::settings ? 3
+                             : tab == EditorTab::modulations ? 4
+                             : tab == EditorTab::scripts ? 5 : 6;
 
-    for (int index = 0; index < 5; ++index)
+    for (int index = 0; index < 7; ++index)
     {
         auto area = tabBounds(index);
         const bool active = index == activeIndex;
@@ -435,13 +546,18 @@ void MainComponent::paint(juce::Graphics& g)
 
         if (active)
         {
-            g.setColour(Colour::accent.withAlpha(0.025f));
+            g.setColour(Colour::accent.withAlpha(0.055f));
             g.fillRect(area);
             g.setColour(Colour::accent);
-            g.fillRect(area.getX() + 12, area.getBottom() - 2, area.getWidth() - 24, 1);
+            g.fillRect(area.getX() + 12, area.getBottom() - 2, area.getWidth() - 24, 2);
+        }
+        else if (hover)
+        {
+            g.setColour(Colour::panelHigh.withAlpha(0.45f));
+            g.fillRect(area);
         }
 
-        g.setColour(juce::Colour(0xff1d232b));
+        g.setColour(Colour::lineSoft);
         g.fillRect(area.getRight() - 1, area.getY(), 1, area.getHeight());
 
         auto icon = ui::Icon::mixer;
@@ -454,15 +570,20 @@ void MainComponent::paint(juce::Graphics& g)
             icon = ui::Icon::settings;
         else if (index == 4)
             icon = ui::Icon::sliders;
+        else if (index == 5)
+            icon = ui::Icon::script;
+        else if (index == 6)
+            icon = ui::Icon::note;
 
         const auto colour = active ? Colour::accent
-                                   : (hover ? Colour::textSoft : juce::Colour(0xff616d79));
+                                   : (hover ? Colour::textSoft : Colour::dim);
         ui::drawIcon(g, icon, juce::Rectangle<float>(static_cast<float>(area.getX() + 14),
                                                      static_cast<float>(area.getY() + 12), 14.0f, 14.0f),
                      colour, 1.2f);
         g.setColour(colour);
         g.setFont(ui::mono(7.0f));
-        const char* labels[5] = { "MIXER", "PIANO ROLL", "AUTOMATION", "SETTINGS", "MODULATIONS" };
+        const char* labels[7] = { "MIXER", "PIANO ROLL", "AUTOMATION", "SETTINGS",
+                                  "MODULATIONS", "SCRIPTS", "PROJECT DATA" };
         g.drawText(labels[index], area.getX() + 34, area.getY(), area.getWidth() - 38,
                    area.getHeight(), juce::Justification::centredLeft, false);
 
@@ -478,9 +599,9 @@ void MainComponent::paint(juce::Graphics& g)
 
                 if (!clip.isAudio())
                 {
-                    g.setColour(juce::Colour(0xff29313a));
+                    g.setColour(Colour::line);
                     g.fillRect(area.getX() + 89, area.getY() + 12, 1, 13);
-                    g.setColour(juce::Colour(0xff586471));
+                    g.setColour(Colour::dim);
                     g.setFont(ui::mono(6.0f));
                     g.drawText(clip.name, area.getX() + 93, area.getY(),
                                area.getWidth() - 95, area.getHeight(),
@@ -494,13 +615,13 @@ void MainComponent::paint(juce::Graphics& g)
     g.setColour(Colour::accent);
     g.fillEllipse(static_cast<float>(tabs.getRight() - 238), static_cast<float>(tabs.getY() + 17),
                   4.0f, 4.0f);
-    g.setColour(juce::Colour(0xff4e5a66));
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(6.0f));
     g.drawText(statusText, tabs.getRight() - 228, tabs.getY(), 216, tabs.getHeight(),
                juce::Justification::centredLeft, true);
 
     // The studio backdrop behind the arrangement.
-    g.setColour(juce::Colour(0xff0a0d11));
+    g.setColour(Colour::backdrop);
     g.fillRect(dockBounds().withTrimmedTop(ui::dockTabsHeight));
 }
 
@@ -516,6 +637,8 @@ void MainComponent::resized()
     automation.setBounds(content);
     settingsPanel.setBounds(content);
     modulations.setBounds(content);
+    projectData.setBounds(content);
+    scripts.setBounds(content);
 }
 
 void MainComponent::mouseDown(const juce::MouseEvent& event)
@@ -523,14 +646,16 @@ void MainComponent::mouseDown(const juce::MouseEvent& event)
     if (!dockBounds().withHeight(ui::dockTabsHeight).contains(event.getPosition()))
         return;
 
-    for (int index = 0; index < 5; ++index)
+    for (int index = 0; index < 7; ++index)
     {
         if (!tabBounds(index).contains(event.getPosition()))
             continue;
 
         setTab(index == 0 ? EditorTab::mixer : index == 1 ? EditorTab::pianoRoll
                          : index == 2 ? EditorTab::automation
-                         : index == 3 ? EditorTab::settings : EditorTab::modulations);
+                         : index == 3 ? EditorTab::settings
+                         : index == 4 ? EditorTab::modulations
+                         : index == 5 ? EditorTab::scripts : EditorTab::projectData);
         return;
     }
 }
@@ -539,7 +664,7 @@ void MainComponent::mouseMove(const juce::MouseEvent& event)
 {
     int hovered = -1;
 
-    for (int index = 0; index < 5; ++index)
+    for (int index = 0; index < 7; ++index)
         if (tabBounds(index).contains(event.getPosition()))
             hovered = index;
 
@@ -561,6 +686,23 @@ void MainComponent::mouseExit(const juce::MouseEvent&)
 
 void MainComponent::timerCallback()
 {
+    if (reaScripts.isExecutingScript())
+        return;
+
+    if (reaScripts.hasDeferredCallbacks())
+    {
+        reaScripts.runDeferredCallbacks();
+
+        if (reaScripts.wasProjectModified())
+        {
+            reaScripts.resetModified();
+            refreshAfterScript();
+        }
+
+        if (tab == EditorTab::scripts)
+            scripts.refresh();
+    }
+
     transport.refresh();
     transport.setClockText(clockText());
     arrangement.repaint();
@@ -574,6 +716,12 @@ void MainComponent::timerCallback()
 
     if (tab == EditorTab::modulations)
         modulations.refresh();
+
+    if (tab == EditorTab::scripts)
+        scripts.refresh();
+
+    if (tab == EditorTab::projectData)
+        projectData.refresh();
 
     automation.refresh();
     handleRecordingResult();
@@ -644,6 +792,8 @@ void MainComponent::setTab(EditorTab newTab)
     automation.setVisible(tab == EditorTab::automation);
     settingsPanel.setVisible(tab == EditorTab::settings);
     modulations.setVisible(tab == EditorTab::modulations);
+    projectData.setVisible(tab == EditorTab::projectData);
+    scripts.setVisible(tab == EditorTab::scripts);
 
     if (tab == EditorTab::pianoRoll)
     {
@@ -669,12 +819,39 @@ void MainComponent::setTab(EditorTab newTab)
     if (tab == EditorTab::modulations)
         modulations.setTrack(juce::jmax(0, arrangement.getSelectedTrack()));
 
+    if (tab == EditorTab::scripts)
+        scripts.refresh();
+
+    if (tab == EditorTab::projectData)
+        projectData.syncFromProject();
+
     resized();
     repaint();
 }
 
 void MainComponent::selectClip(int trackIndex, int clipIndex)
 {
+    {
+        const juce::SpinLock::ScopedLockType lock(project.structureLock);
+
+        for (auto& track : project.tracks)
+        {
+            track->selected.store(false);
+
+            for (auto& clip : track->clips)
+                clip.selected = false;
+        }
+
+        if (trackIndex >= 0 && trackIndex < static_cast<int>(project.tracks.size()))
+        {
+            auto& track = *project.tracks[static_cast<size_t>(trackIndex)];
+            track.selected.store(true);
+
+            if (clipIndex >= 0 && clipIndex < static_cast<int>(track.clips.size()))
+                track.clips[static_cast<size_t>(clipIndex)].selected = true;
+        }
+    }
+
     if (trackIndex < 0 || trackIndex >= static_cast<int>(project.tracks.size()))
     {
         arrangement.setSelection(-1, -1);
@@ -770,6 +947,7 @@ void MainComponent::renameProject()
                 {
                     safe->pushUndo();
                     safe->project.name = name;
+                    safe->projectData.syncFromProject();
                     safe->markChanged();
                     safe->transport.refresh();
                 }
@@ -832,8 +1010,8 @@ void MainComponent::saveProject(bool saveAs)
 void MainComponent::openProject()
 {
     fileChooser = std::make_unique<juce::FileChooser>(
-        "Open Tandem project", juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
-        "*.tandemproj");
+        "Open project", juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
+        ProjectImport::fileChooserPattern());
 
     juce::Component::SafePointer<MainComponent> safe(this);
     fileChooser->launchAsync(juce::FileBrowserComponent::openMode
@@ -850,6 +1028,7 @@ void MainComponent::openProject()
 
         safe->engine.stop();
         safe->engine.seek(0.0);
+        safe->closeAllPluginEditors();
 
         juce::String error;
 
@@ -979,7 +1158,10 @@ void MainComponent::addMarker()
 {
     pushUndo();
     const double beat = juce::jlimit(0.0, project.lengthBeats(), engine.position());
-    project.markers.push_back({ "Section " + juce::String(project.markers.size() + 1), beat });
+    project.ensureMarkerIds();
+    const int markerId = project.nextMarkerId();
+    project.markers.push_back(
+        { "Section " + juce::String(project.markers.size() + 1), beat, markerId });
     std::sort(project.markers.begin(), project.markers.end(),
               [](const Marker& a, const Marker& b) { return a.beat < b.beat; });
     markChanged();
@@ -1023,6 +1205,7 @@ void MainComponent::moveTrack(int trackIndex, int direction)
         return;
 
     pushUndo();
+    closeAllPluginEditors();
 
     {
         const juce::SpinLock::ScopedLockType lock(project.structureLock);
@@ -1041,6 +1224,7 @@ void MainComponent::duplicateTrack(int trackIndex)
         return;
 
     pushUndo();
+    closeAllPluginEditors();
     const auto& source = *project.tracks[static_cast<size_t>(trackIndex)];
     auto copy = std::make_unique<Track>();
     copy->name = source.name + " copy";
@@ -1063,12 +1247,28 @@ void MainComponent::duplicateTrack(int trackIndex)
     copy->volumeAutomation = source.volumeAutomation;
     copy->panAutomation = source.panAutomation;
     copy->modRack = source.modRack;
+    copy->extState = source.extState;
+    copy->pluginPath = source.pluginPath;
+    copy->pluginIdentifier = source.pluginIdentifier;
+    copy->pluginName = source.pluginName;
+    copy->pluginAra = source.pluginAra;
+    copy->pluginState = source.plugin != nullptr ? PluginHost::captureState(*source.plugin)
+                                                 : source.pluginState;
+    copy->instrumentPluginPath = source.instrumentPluginPath;
+    copy->instrumentPluginIdentifier = source.instrumentPluginIdentifier;
+    copy->instrumentPluginName = source.instrumentPluginName;
+    copy->instrumentPluginAra = source.instrumentPluginAra;
+    copy->instrumentPluginState = source.instrumentPlugin != nullptr
+                                      ? PluginHost::captureState(*source.instrumentPlugin)
+                                      : source.instrumentPluginState;
 
     {
         const juce::SpinLock::ScopedLockType lock(project.structureLock);
         project.tracks.insert(project.tracks.begin() + trackIndex + 1, std::move(copy));
     }
 
+    loadMissingPlugins();
+    engine.preparePlugins();
     selectClip(trackIndex + 1, -1);
     mixer.rebuild();
     markChanged();
@@ -1086,6 +1286,7 @@ void MainComponent::deleteTrack(int trackIndex)
     }
 
     engine.stop();
+    closeAllPluginEditors();
     pushUndo();
 
     {
@@ -1093,7 +1294,6 @@ void MainComponent::deleteTrack(int trackIndex)
         project.tracks.erase(project.tracks.begin() + trackIndex);
     }
 
-    pluginWindows.erase(trackIndex);
     selectClip(juce::jmin(trackIndex, static_cast<int>(project.tracks.size()) - 1), -1);
     mixer.rebuild();
     markChanged();
@@ -1132,9 +1332,47 @@ void MainComponent::renameTrack(int trackIndex)
         true);
 }
 
+void MainComponent::refreshAfterScript()
+{
+    const int selectedTrack = arrangement.getSelectedTrack();
+    const int selectedClipIndex = arrangement.getSelectedClip();
+
+    if (project.tracks.empty())
+    {
+        selectClip(-1, -1);
+    }
+    else if (selectedTrack < 0 || selectedTrack >= static_cast<int>(project.tracks.size()))
+    {
+        selectClip(static_cast<int>(project.tracks.size()) - 1, -1);
+    }
+    else
+    {
+        auto& track = *project.tracks[static_cast<size_t>(selectedTrack)];
+
+        if (selectedClipIndex >= static_cast<int>(track.clips.size()))
+            selectClip(selectedTrack, -1);
+        else
+        {
+            inspector.refresh();
+            pianoRoll.refresh();
+            mixer.setSelectedTrack(selectedTrack);
+        }
+    }
+
+    engine.preparePlugins();
+    mixer.rebuild();
+    automation.refreshTracks();
+    modulations.refresh();
+    projectData.syncFromProject();
+    transport.refresh();
+    arrangement.repaint();
+    markChanged();
+}
+
 void MainComponent::resetSession()
 {
     engine.stop();
+    closeAllPluginEditors();
     pushUndo();
     {
         const juce::SpinLock::ScopedLockType lock(project.structureLock);
@@ -1203,6 +1441,7 @@ void MainComponent::handleRecordingResult()
     const double beats = seconds / (60.0 / juce::jmax(20.0, project.bpm.load()));
 
     Clip clip;
+    clip.id = juce::Uuid().toString();
     clip.name = "Take " + juce::String(juce::Time::getCurrentTime().formatted("%H.%M.%S"));
     clip.start = result->startBeat;
     clip.length = beats;
@@ -1239,6 +1478,8 @@ void MainComponent::undo()
     if (undoStack.empty())
         return;
 
+    engine.stop();
+    closeAllPluginEditors();
     redoStack.push_back(ProjectIO::toJson(project));
     const auto json = undoStack.back();
     undoStack.pop_back();
@@ -1257,6 +1498,8 @@ void MainComponent::redo()
     if (redoStack.empty())
         return;
 
+    engine.stop();
+    closeAllPluginEditors();
     undoStack.push_back(ProjectIO::toJson(project));
     const auto json = redoStack.back();
     redoStack.pop_back();
@@ -1272,6 +1515,8 @@ void MainComponent::redo()
 
 void MainComponent::markChanged()
 {
+    // Keep ARA documents in step with clip edits, tempo and meter changes.
+    pluginHost.refreshAraInstances(project, engine.getSampleRate(), engine.getBlockSize());
     dirty = true;
     lastEdit = juce::Time::getCurrentTime();
     arrangement.repaint();
@@ -1284,38 +1529,94 @@ void MainComponent::markChanged()
 
 void MainComponent::rebuildAfterLoad()
 {
+    closeAllPluginEditors();
     mixer.rebuild();
     arrangement.setSelection(-1, -1);
     pianoRoll.setClip(nullptr, -1);
     automation.refreshTracks();
     automation.setTrack(0);
     modulations.setTrack(0);
+    projectData.syncFromProject();
     inspector.setTrack(0);
+    loadMissingPlugins();
     selectClip(0, -1);
     arrangement.setHistoryState(!undoStack.empty(), !redoStack.empty());
+    resized();
+    repaint();
+}
 
+void MainComponent::loadMissingPlugins()
+{
     const auto descriptions = pluginHost.getPlugins();
+
+    auto findDescription = [&descriptions](const juce::String& identifier,
+                                           const juce::String& path)
+        -> const juce::PluginDescription*
+    {
+        for (const auto& description : descriptions)
+        {
+            if (identifier.isNotEmpty()
+                && (description.matchesIdentifierString(identifier)
+                    || description.createIdentifierString() == identifier))
+                return &description;
+
+            if (path.isNotEmpty() && description.fileOrIdentifier == path)
+                return &description;
+        }
+
+        return nullptr;
+    };
 
     for (auto& track : project.tracks)
     {
-        if (track->pluginPath.isEmpty() || track->plugin != nullptr)
-            continue;
+        const bool isAudioTrack = track->instrument.equalsIgnoreCase("Audio");
 
-        for (const auto& description : descriptions)
+        if (!isAudioTrack && track->instrumentPlugin == nullptr
+            && (track->instrumentPluginIdentifier.isNotEmpty()
+                || track->instrumentPluginPath.isNotEmpty()))
         {
-            if (description.fileOrIdentifier == track->pluginPath)
+            if (const auto* description = findDescription(track->instrumentPluginIdentifier,
+                                                           track->instrumentPluginPath))
             {
+                const auto savedState = track->instrumentPluginState;
                 juce::String error;
-                pluginHost.loadPlugin(*track, description, engine.getSampleRate(),
-                                      engine.getBlockSize(), error);
-                break;
+
+                if (pluginHost.loadPlugin(*track, *description, true, engine.getSampleRate(),
+                                          engine.getBlockSize(), error, track->instrumentPluginAra,
+                                          project.bpm.load(), project.beatsPerBar.load(), track->name))
+                {
+                    if (track->instrumentPlugin != nullptr && savedState.isNotEmpty())
+                    {
+                        PluginHost::restoreState(*track->instrumentPlugin, savedState);
+                        track->instrumentPluginState = savedState;
+                    }
+                }
+            }
+        }
+
+        if (track->plugin == nullptr
+            && (track->pluginIdentifier.isNotEmpty() || track->pluginPath.isNotEmpty()))
+        {
+            if (const auto* description = findDescription(track->pluginIdentifier, track->pluginPath))
+            {
+                const auto savedState = track->pluginState;
+                juce::String error;
+
+                if (pluginHost.loadPlugin(*track, *description, false, engine.getSampleRate(),
+                                          engine.getBlockSize(), error, track->pluginAra,
+                                          project.bpm.load(), project.beatsPerBar.load(), track->name))
+                {
+                    if (track->plugin != nullptr && savedState.isNotEmpty())
+                    {
+                        PluginHost::restoreState(*track->plugin, savedState);
+                        track->pluginState = savedState;
+                    }
+                }
             }
         }
     }
 
     engine.preparePlugins();
-    resized();
-    repaint();
 }
 
 void MainComponent::showPluginMenu(int trackIndex)
@@ -1324,80 +1625,254 @@ void MainComponent::showPluginMenu(int trackIndex)
         return;
 
     auto& track = *project.tracks[static_cast<size_t>(trackIndex)];
-    auto types = pluginHost.getPlugins();
+    const bool isAudioTrack = track.instrument.equalsIgnoreCase("Audio");
+    const auto types = pluginHost.getPlugins();
+    constexpr int instrumentBase = 1;
+    constexpr int effectBase = 1000;
+    constexpr int maxPerType = 900;
+    constexpr int rescanId = 5000;
+    constexpr int openInstrumentId = 5001;
+    constexpr int removeInstrumentId = 5002;
+    constexpr int openEffectId = 5003;
+    constexpr int removeEffectId = 5004;
+    constexpr int hiddenInstrumentsId = 5005;
+    constexpr int hiddenEffectsId = 5006;
+    constexpr int statusId = 5007;
+    constexpr int aaxBase = 20000;
 
-    juce::PopupMenu menu;
-    menu.addSectionHeader("INSERT \xc2\xb7 " + track.name);
-    menu.addItem(1000, pluginHost.isScanning() ? "Scanning plug-ins..." : "Rescan plug-ins",
-                 !pluginHost.isScanning());
+    struct MenuEntry
+    {
+        juce::PluginDescription description;
+        bool useAra = false;
+        juce::String label;
+    };
 
-    int itemId = 1;
+    struct AaxEntry
+    {
+        juce::String aaxName;
+        juce::PluginDescription description;
+    };
+
+    juce::Array<MenuEntry> instrumentTypes;
+    juce::Array<MenuEntry> effectTypes;
+
+    auto addEntries = [&](juce::Array<MenuEntry>& target, const juce::PluginDescription& type,
+                          bool allowAra)
+    {
+        if (target.size() >= maxPerType)
+            return;
+
+        target.add({ type, false, type.name + "  (" + type.pluginFormatName + ")" });
+
+        if (allowAra && type.hasARAExtension && target.size() < maxPerType)
+            target.add({ type, true,
+                         type.name + "  (" + type.pluginFormatName + ", ARA)" });
+    };
 
     for (const auto& type : types)
     {
-        if (itemId > 200)
-            break;
+        if (type.isInstrument)
+        {
+            if (!isAudioTrack)
+                addEntries(instrumentTypes, type, false);
+        }
+        else
+        {
+            addEntries(effectTypes, type, isAudioTrack);
+        }
+    }
 
-        menu.addItem(itemId++, type.name + "  (" + type.pluginFormatName + ")", true,
-                     type.fileOrIdentifier == track.pluginPath);
+    juce::Array<AaxEntry> aaxEntries;
+
+    for (const auto& companion : pluginHost.getAaxCompanions())
+    {
+        if (isAudioTrack && companion.description.isInstrument)
+            continue;
+
+        aaxEntries.add({ companion.aaxName, companion.description });
+    }
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader("PLUG-INS \xc2\xb7 " + track.name);
+    menu.addItem(rescanId, pluginHost.isScanning() ? "Scanning plug-ins..." : "Rescan plug-ins",
+                 !pluginHost.isScanning());
+
+    if (!isAudioTrack)
+    {
+        juce::PopupMenu instrumentMenu;
+
+        for (int index = 0; index < instrumentTypes.size(); ++index)
+        {
+            const auto& entry = instrumentTypes.getReference(index);
+            const auto& type = entry.description;
+            const bool current =
+                track.instrumentPluginIdentifier.isNotEmpty()
+                    ? (type.matchesIdentifierString(track.instrumentPluginIdentifier)
+                       && track.instrumentPluginAra == entry.useAra)
+                    : (type.fileOrIdentifier == track.instrumentPluginPath
+                       && track.instrumentPluginAra == entry.useAra);
+            instrumentMenu.addItem(instrumentBase + index, entry.label, true, current);
+        }
+
+        if (instrumentTypes.isEmpty())
+            instrumentMenu.addItem(statusId,
+                                   pluginHost.isScanning() ? "Scanning..."
+                                                           : "No instrument plug-ins found",
+                                   false, false);
+        else if (instrumentTypes.size() == maxPerType)
+            instrumentMenu.addItem(hiddenInstrumentsId, "More plug-ins are not shown", false, false);
+
+        menu.addSubMenu("Instrument plug-ins", instrumentMenu);
+    }
+
+    {
+        juce::PopupMenu effectMenu;
+
+        for (int index = 0; index < effectTypes.size(); ++index)
+        {
+            const auto& entry = effectTypes.getReference(index);
+            const auto& type = entry.description;
+            const bool current =
+                track.pluginIdentifier.isNotEmpty()
+                    ? (type.matchesIdentifierString(track.pluginIdentifier)
+                       && track.pluginAra == entry.useAra)
+                    : (type.fileOrIdentifier == track.pluginPath
+                       && track.pluginAra == entry.useAra);
+            effectMenu.addItem(effectBase + index, entry.label, true, current);
+        }
+
+        if (effectTypes.isEmpty())
+            effectMenu.addItem(statusId,
+                               pluginHost.isScanning() ? "Scanning..." : "No effect plug-ins found",
+                               false, false);
+        else if (effectTypes.size() == maxPerType)
+            effectMenu.addItem(hiddenEffectsId, "More plug-ins are not shown", false, false);
+
+        menu.addSubMenu("Insert effects", effectMenu);
+    }
+
+    if (!aaxEntries.isEmpty())
+    {
+        juce::PopupMenu aaxMenu;
+
+        for (int index = 0; index < aaxEntries.size(); ++index)
+        {
+            const auto& entry = aaxEntries.getReference(index);
+            const auto& type = entry.description;
+            aaxMenu.addItem(aaxBase + index,
+                            entry.aaxName + "  \xe2\x86\x92  " + type.name + "  ("
+                                + type.pluginFormatName + ")");
+        }
+
+        menu.addSubMenu("AAX plug-ins (installed VST3/AU/CLAP version)", aaxMenu);
+    }
+
+    if (track.instrumentPlugin != nullptr || track.plugin != nullptr)
+    {
+        menu.addSeparator();
+
+        if (track.instrumentPlugin != nullptr)
+        {
+            menu.addItem(openInstrumentId,
+                         "Open instrument editor \xc2\xb7 " + track.instrumentPlugin->getName());
+            menu.addItem(removeInstrumentId,
+                         "Remove instrument \xc2\xb7 " + track.instrumentPlugin->getName());
+        }
+
+        if (track.plugin != nullptr)
+        {
+            menu.addItem(openEffectId, "Open effect editor \xc2\xb7 " + track.plugin->getName());
+            menu.addItem(removeEffectId, "Remove effect \xc2\xb7 " + track.plugin->getName());
+        }
     }
 
     if (types.isEmpty() && !pluginHost.isScanning())
-        menu.addItem(3000, pluginHost.getStatus(), false, false);
-
-    if (track.plugin != nullptr)
-    {
-        menu.addSeparator();
-        menu.addItem(2000, "Open plug-in editor");
-        menu.addItem(2001, "Remove plug-in");
-    }
+        menu.addItem(statusId, pluginHost.getStatus(), false, false);
 
     juce::Component::SafePointer<MainComponent> safe(this);
-    menu.showMenuAsync(juce::PopupMenu::Options(), [safe, trackIndex, types](int result)
+    menu.showMenuAsync(juce::PopupMenu::Options(),
+                       [safe, trackIndex, instrumentTypes, effectTypes, aaxEntries](int result)
     {
         if (safe == nullptr || result == 0)
             return;
 
-        if (result == 1000)
+        if (result == rescanId)
         {
             safe->pluginHost.startScan();
             return;
         }
 
-        if (result == 2000)
+        if (result == openInstrumentId)
         {
-            safe->openPluginEditor(trackIndex);
+            safe->openPluginEditor(trackIndex, true);
             return;
         }
 
-        if (result == 2001)
+        if (result == removeInstrumentId)
         {
-            if (trackIndex < static_cast<int>(safe->project.tracks.size()))
-            {
-                safe->engine.stop();
-                safe->pluginHost.unloadPlugin(
-                    *safe->project.tracks[static_cast<size_t>(trackIndex)]);
-                safe->pluginWindows.erase(trackIndex);
-                safe->markChanged();
-            }
+            safe->removePlugin(trackIndex, true);
             return;
         }
 
-        if (result >= 1 && result <= types.size())
-            safe->loadPlugin(trackIndex, types[result - 1]);
+        if (result == openEffectId)
+        {
+            safe->openPluginEditor(trackIndex, false);
+            return;
+        }
+
+        if (result == removeEffectId)
+        {
+            safe->removePlugin(trackIndex, false);
+            return;
+        }
+
+        if (result >= instrumentBase && result < instrumentBase + instrumentTypes.size())
+        {
+            const auto& entry = instrumentTypes.getReference(result - instrumentBase);
+            safe->loadPlugin(trackIndex, entry.description, true, entry.useAra);
+            return;
+        }
+
+        if (result >= effectBase && result < effectBase + effectTypes.size())
+        {
+            const auto& entry = effectTypes.getReference(result - effectBase);
+            safe->loadPlugin(trackIndex, entry.description, false, entry.useAra);
+            return;
+        }
+
+        if (result >= aaxBase && result < aaxBase + aaxEntries.size())
+        {
+            const auto& description = aaxEntries.getReference(result - aaxBase).description;
+            safe->loadPlugin(trackIndex, description, description.isInstrument);
+            return;
+        }
     });
 }
 
-void MainComponent::loadPlugin(int trackIndex, const juce::PluginDescription& description)
+void MainComponent::loadPlugin(int trackIndex, const juce::PluginDescription& description,
+                               bool forInstrument, bool useAra)
 {
+    if (forInstrument)
+        useAra = false;
+
     if (trackIndex < 0 || trackIndex >= static_cast<int>(project.tracks.size()))
         return;
 
+    auto& track = *project.tracks[static_cast<size_t>(trackIndex)];
+
+    if (forInstrument && track.instrument.equalsIgnoreCase("Audio"))
+    {
+        showMessage("Instrument plug-in", "Audio tracks can host effect plug-ins only.");
+        return;
+    }
+
     engine.stop();
+    closePluginEditor(trackIndex, forInstrument);
     juce::String error;
 
-    if (!pluginHost.loadPlugin(*project.tracks[static_cast<size_t>(trackIndex)], description,
-                              engine.getSampleRate(), engine.getBlockSize(), error))
+    if (!pluginHost.loadPlugin(track, description, forInstrument, engine.getSampleRate(),
+                               engine.getBlockSize(), error, useAra, project.bpm.load(),
+                               project.beatsPerBar.load(), track.name))
     {
         showMessage("Plug-in failed", error);
         return;
@@ -1405,26 +1880,41 @@ void MainComponent::loadPlugin(int trackIndex, const juce::PluginDescription& de
 
     engine.preparePlugins();
     markChanged();
-    openPluginEditor(trackIndex);
+    openPluginEditor(trackIndex, forInstrument);
 }
 
-void MainComponent::openPluginEditor(int trackIndex)
+void MainComponent::removePlugin(int trackIndex, bool forInstrument)
+{
+    if (trackIndex < 0 || trackIndex >= static_cast<int>(project.tracks.size()))
+        return;
+
+    engine.stop();
+    closePluginEditor(trackIndex, forInstrument);
+    pluginHost.unloadPlugin(*project.tracks[static_cast<size_t>(trackIndex)], forInstrument);
+    engine.preparePlugins();
+    markChanged();
+}
+
+void MainComponent::openPluginEditor(int trackIndex, bool forInstrument)
 {
     if (trackIndex < 0 || trackIndex >= static_cast<int>(project.tracks.size()))
         return;
 
     auto& track = *project.tracks[static_cast<size_t>(trackIndex)];
+    auto& instance = forInstrument ? track.instrumentPlugin : track.plugin;
 
-    if (track.plugin == nullptr)
+    if (instance == nullptr)
         return;
 
-    if (pluginWindows.find(trackIndex) != pluginWindows.end())
+    const int key = pluginWindowKey(trackIndex, forInstrument);
+
+    if (pluginWindows.find(key) != pluginWindows.end())
     {
-        pluginWindows[trackIndex]->toFront(true);
+        pluginWindows[key]->toFront(true);
         return;
     }
 
-    auto* editor = track.plugin->createEditorIfNeeded();
+    auto* editor = instance->createEditorIfNeeded();
 
     if (editor == nullptr)
     {
@@ -1432,16 +1922,24 @@ void MainComponent::openPluginEditor(int trackIndex)
         return;
     }
 
-    auto window = std::make_unique<PluginWindow>(track.name + " \xc2\xb7 " + track.plugin->getName(), editor);
-    auto* windowPointer = window.get();
-    window->onClose = [this, trackIndex, windowPointer]
+    auto window = std::make_unique<PluginWindow>(track.name + " \xc2\xb7 " + instance->getName(),
+                                                 editor);
+    window->onClose = [this, key]
     {
-        juce::ignoreUnused(windowPointer);
-        juce::MessageManager::callAsync([this, trackIndex]
-                                        { pluginWindows.erase(trackIndex); });
+        juce::MessageManager::callAsync([this, key] { pluginWindows.erase(key); });
     };
 
-    pluginWindows[trackIndex] = std::move(window);
+    pluginWindows[key] = std::move(window);
+}
+
+void MainComponent::closePluginEditor(int trackIndex, bool forInstrument)
+{
+    pluginWindows.erase(pluginWindowKey(trackIndex, forInstrument));
+}
+
+void MainComponent::closeAllPluginEditors()
+{
+    pluginWindows.clear();
 }
 
 void MainComponent::showEditorForSnapshot(int index)
@@ -1476,6 +1974,35 @@ void MainComponent::showEditorForSnapshot(int index)
         if (index == 15)
             modulations.showPacks();
 
+        resized();
+        repaint();
+        return;
+    }
+
+    if (index == 16 || index == 17)
+    {
+        setTab(EditorTab::scripts);
+
+        if (index == 17)
+            scripts.showAddonsForSnapshot();
+
+        resized();
+        repaint();
+        return;
+    }
+
+    if (index == 19)
+    {
+        setTab(EditorTab::projectData);
+        projectData.showDemoMatchesForSnapshot();
+        resized();
+        repaint();
+        return;
+    }
+
+    if (index == 18)
+    {
+        setTab(EditorTab::projectData);
         resized();
         repaint();
         return;

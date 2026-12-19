@@ -12,6 +12,64 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(JUCE)
 
+# ARA SDK 2.3.0 headers and host dispatch library (Apache 2.0), vendored so
+# ARA hosting also builds offline. JUCE only enables ARA when the SDK path is
+# set before the modules are compiled.
+juce_set_ara_sdk_path("${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/ARA_SDK")
+
+# Lua 5.4.7 (MIT) powers the embedded ReaScript engine.
+add_library(tandem_lua STATIC
+  ThirdParty/lua/src/lapi.c
+  ThirdParty/lua/src/lauxlib.c
+  ThirdParty/lua/src/lbaselib.c
+  ThirdParty/lua/src/lcode.c
+  ThirdParty/lua/src/lcorolib.c
+  ThirdParty/lua/src/lctype.c
+  ThirdParty/lua/src/ldblib.c
+  ThirdParty/lua/src/ldebug.c
+  ThirdParty/lua/src/ldo.c
+  ThirdParty/lua/src/ldump.c
+  ThirdParty/lua/src/lfunc.c
+  ThirdParty/lua/src/lgc.c
+  ThirdParty/lua/src/linit.c
+  ThirdParty/lua/src/liolib.c
+  ThirdParty/lua/src/llex.c
+  ThirdParty/lua/src/lmathlib.c
+  ThirdParty/lua/src/lmem.c
+  ThirdParty/lua/src/loadlib.c
+  ThirdParty/lua/src/lobject.c
+  ThirdParty/lua/src/lopcodes.c
+  ThirdParty/lua/src/loslib.c
+  ThirdParty/lua/src/lparser.c
+  ThirdParty/lua/src/lstate.c
+  ThirdParty/lua/src/lstring.c
+  ThirdParty/lua/src/lstrlib.c
+  ThirdParty/lua/src/ltable.c
+  ThirdParty/lua/src/ltablib.c
+  ThirdParty/lua/src/ltm.c
+  ThirdParty/lua/src/lundump.c
+  ThirdParty/lua/src/lutf8lib.c
+  ThirdParty/lua/src/lvm.c
+  ThirdParty/lua/src/lzio.c
+)
+target_include_directories(tandem_lua PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/lua/src")
+
+if(WIN32)
+  target_compile_definitions(tandem_lua PRIVATE LUA_USE_WINDOWS)
+else()
+  target_compile_definitions(tandem_lua PRIVATE LUA_USE_POSIX LUA_USE_DLOPEN)
+endif()
+
+if(MSVC)
+  target_compile_options(tandem_lua PRIVATE /w)
+else()
+  target_compile_options(tandem_lua PRIVATE -w)
+endif()
+
+if(UNIX)
+  target_link_libraries(tandem_lua PUBLIC ${CMAKE_DL_LIBS})
+endif()
+
 juce_add_gui_app(Tandem
   PRODUCT_NAME "Tandem"
   COMPANY_NAME "Tandem Audio"
@@ -42,16 +100,35 @@ target_sources(Tandem PRIVATE
   Source/PreferencesComponent.cpp
   Source/ProjectIO.h
   Source/ProjectIO.cpp
+  Source/ProjectImport.h
+  Source/ProjectImport.cpp
   Source/PianoRollComponent.h
   Source/PianoRollComponent.cpp
   Source/PluginHost.h
   Source/PluginHost.cpp
+  Source/ClapPluginFormat.h
+  Source/ClapPluginFormat.cpp
+  Source/AraPluginInstance.h
+  Source/AraPluginInstance.cpp
+  Source/ReaScriptEngine.h
+  Source/ReaScriptEngine.cpp
+  Source/ReaScriptLibrary.h
+  Source/ReaScriptLibrary.cpp
+  Source/MusicBrainzClient.h
+  Source/MusicBrainzClient.cpp
+  Source/ProjectDataPanel.cpp
+  Source/ScriptsPanel.cpp
 )
 
+target_include_directories(Tandem PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/clap/include")
+
 target_compile_definitions(Tandem PRIVATE
+  TANDEM_COMMUNITY_SCRIPT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/community-reascripts"
   JUCE_WEB_BROWSER=0
   JUCE_USE_CURL=0
+  JUCE_MODAL_LOOPS_PERMITTED=1
   JUCE_PLUGINHOST_VST3=1
+  JUCE_PLUGINHOST_ARA=1
   JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:Tandem,JUCE_PRODUCT_NAME>"
   JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Tandem,JUCE_VERSION>"
 )
@@ -67,6 +144,7 @@ if (APPLE)
 endif()
 
 target_link_libraries(Tandem PRIVATE
+  tandem_lua
   juce::juce_audio_utils
   juce::juce_audio_processors
   juce::juce_dsp

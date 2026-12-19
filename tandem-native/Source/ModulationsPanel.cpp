@@ -51,9 +51,9 @@ juce::Colour typeColour(ModDeviceType type)
     {
         case ModDeviceType::lfo: return Colour::accent;
         case ModDeviceType::envelope: return Colour::amber;
-        case ModDeviceType::random: return juce::Colour(0xfff37996);
-        case ModDeviceType::step: return ui::accentBlue;
-        case ModDeviceType::macro: return juce::Colour(0xffb18cf2);
+        case ModDeviceType::random: return Colour::trackRose;
+        case ModDeviceType::step: return Colour::selection;
+        case ModDeviceType::macro: return Colour::trackViolet;
     }
 
     return Colour::accent;

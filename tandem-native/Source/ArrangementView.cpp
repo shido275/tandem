@@ -247,11 +247,11 @@ void ArrangementView::paint(juce::Graphics& g)
 
     scrollX = juce::jlimit(0.0, maxScroll, scrollX);
 
-    g.fillAll(juce::Colour(0xff0a0d11));
+    g.fillAll(Colour::backdrop);
 
     // ---- Toolbar ----------------------------------------------------------
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff12161c), 0.0f, 0.0f,
-                                           juce::Colour(0xff0e1116), 0.0f,
+    g.setGradientFill(juce::ColourGradient(Colour::control, 0.0f, 0.0f,
+                                           Colour::panel, 0.0f,
                                            static_cast<float>(ui::toolbarHeight), false));
     g.fillRect(0, 0, width, ui::toolbarHeight);
     g.setColour(Colour::line);
@@ -259,30 +259,30 @@ void ArrangementView::paint(juce::Graphics& g)
 
     ui::drawIcon(g, Icon::grid, juce::Rectangle<float>(13.0f, 12.0f, 15.0f, 15.0f),
                  Colour::accent.withAlpha(0.8f), 1.2f);
-    g.setColour(juce::Colour(0xffaeb8c3));
+    g.setColour(Colour::textSoft);
     g.setFont(ui::mono(8.0f));
     g.drawText("ARRANGEMENT", 35, 10, 92, 18, juce::Justification::centredLeft, false);
-    g.setColour(juce::Colour(0xff586472));
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(6.5f));
     g.drawText(juce::String(project.tracks.size()) + " TRACKS\xc2\xb7 " + juce::String(project.bars.load())
                    + " BARS",
                132, 10, 140, 18, juce::Justification::centredLeft, false);
-    g.setColour(juce::Colour(0xff535e6a));
+    g.setColour(Colour::dim);
     g.setFont(ui::sans(9.0f));
     g.drawText("Double-click a lane to draw. Drag clips to move.", 300, 10,
                juce::jmax(0, width - 820), 18, juce::Justification::centredLeft, true);
 
     auto paintTool = [&](juce::Rectangle<int> area, Icon icon, bool enabled, bool danger = false)
     {
-        g.setColour(juce::Colour(0xff14191f));
+        g.setColour(Colour::control);
         g.fillRoundedRectangle(area.toFloat(), 4.0f);
-        g.setColour(juce::Colour(0xff27303a));
+        g.setColour(Colour::line);
         g.drawRoundedRectangle(area.toFloat(), 4.0f, 1.0f);
-        g.setColour(enabled ? (danger ? juce::Colour(0xffa06a74) : juce::Colour(0xff74808c))
-                            : juce::Colour(0xff3a444f));
+        g.setColour(enabled ? (danger ? Colour::danger.withAlpha(0.75f) : Colour::muted)
+                            : Colour::faint);
         ui::drawIcon(g, icon, area.toFloat().reduced(6.0f),
-                     enabled ? (danger ? juce::Colour(0xffa06a74) : juce::Colour(0xff74808c))
-                             : juce::Colour(0xff3a444f),
+                     enabled ? (danger ? Colour::danger.withAlpha(0.75f) : Colour::muted)
+                             : Colour::faint,
                      1.3f);
     };
 
@@ -297,14 +297,14 @@ void ArrangementView::paint(juce::Graphics& g)
 
     auto paintSmallAction = [&](juce::Rectangle<int> area, Icon icon, const juce::String& text)
     {
-        g.setColour(juce::Colour(0xff171c23));
+        g.setColour(Colour::panelRaised);
         g.fillRoundedRectangle(area.toFloat(), 4.0f);
-        g.setColour(juce::Colour(0xff29313b));
+        g.setColour(Colour::line);
         g.drawRoundedRectangle(area.toFloat(), 4.0f, 1.0f);
         ui::drawIcon(g, icon, juce::Rectangle<float>(static_cast<float>(area.getX() + 8),
                                                      static_cast<float>(area.getY() + 6), 14.0f, 14.0f),
-                     juce::Colour(0xff8e99a5), 1.2f);
-        g.setColour(juce::Colour(0xff8e99a5));
+                     Colour::muted, 1.2f);
+        g.setColour(Colour::muted);
         g.setFont(ui::mono(7.0f));
         g.drawText(text, area.getX() + 27, area.getY(), area.getWidth() - 31, area.getHeight(),
                    juce::Justification::centredLeft, false);
@@ -315,39 +315,39 @@ void ArrangementView::paint(juce::Graphics& g)
 
     // Snap control.
     const auto snapArea = toolbarButton(8);
-    g.setColour(juce::Colour(0xff12161b));
+    g.setColour(Colour::control);
     g.fillRoundedRectangle(snapArea.toFloat(), 4.0f);
-    g.setColour(juce::Colour(0xff29313b));
+    g.setColour(Colour::line);
     g.drawRoundedRectangle(snapArea.toFloat(), 4.0f, 1.0f);
     ui::drawIcon(g, Icon::magnet, juce::Rectangle<float>(static_cast<float>(snapArea.getX() + 8),
                                                          static_cast<float>(snapArea.getY() + 6), 14.0f, 14.0f),
-                 juce::Colour(0xff6f7a86), 1.2f);
+                 Colour::muted, 1.2f);
     const auto snap = project.snap.load();
     const auto snapText = snap <= 0.0 ? juce::String("OFF")
                                       : snap == 0.25 ? juce::String("1/16")
                                                      : snap == 0.5 ? juce::String("1/8")
                                                                    : juce::String("1/4");
-    g.setColour(juce::Colour(0xff7c8894));
+    g.setColour(Colour::muted);
     g.setFont(ui::mono(6.5f));
     g.drawText(snapText, snapArea.getX() + 26, snapArea.getY(), 30, snapArea.getHeight(),
                juce::Justification::centredLeft, false);
     ui::drawIcon(g, Icon::chevronDown,
                  juce::Rectangle<float>(static_cast<float>(snapArea.getRight() - 14),
                                         static_cast<float>(snapArea.getY() + 8), 8.0f, 8.0f),
-                 juce::Colour(0xff5f6b77), 1.0f);
+                 Colour::dim, 1.0f);
 
     ui::drawIcon(g, Icon::zoomOut,
                  juce::Rectangle<float>(static_cast<float>(toolbarButton(9).getX() + 5),
                                         static_cast<float>(toolbarButton(9).getY() + 5), 15.0f, 15.0f),
-                 juce::Colour(0xff6f7a86), 1.2f);
-    g.setColour(juce::Colour(0xff5f6b77));
+                 Colour::muted, 1.2f);
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(6.5f));
     g.drawText(juce::String(juce::roundToInt(pxPerBeat)), toolbarButton(11),
                juce::Justification::centred, false);
     ui::drawIcon(g, Icon::zoomIn,
                  juce::Rectangle<float>(static_cast<float>(toolbarButton(10).getX() + 5),
                                         static_cast<float>(toolbarButton(10).getY() + 5), 15.0f, 15.0f),
-                 juce::Colour(0xff6f7a86), 1.2f);
+                 Colour::muted, 1.2f);
 
     // ---- Ruler ------------------------------------------------------------
     const int rulerY = ui::toolbarHeight;
@@ -356,7 +356,7 @@ void ArrangementView::paint(juce::Graphics& g)
     const int mainRulerH = ui::rulerHeight - ui::loopStripHeight;
 
     // Corner block.
-    g.setColour(juce::Colour(0xff0f1318));
+    g.setColour(Colour::panel);
     g.fillRect(0, rulerY, ui::headerWidth, ui::rulerHeight);
     g.setGradientFill(juce::ColourGradient(Colour::accent.withAlpha(0.035f), 0.0f,
                                            static_cast<float>(rulerY), juce::Colours::transparentBlack,
@@ -366,21 +366,21 @@ void ArrangementView::paint(juce::Graphics& g)
     g.setColour(Colour::line);
     g.fillRect(ui::headerWidth - 1, rulerY, 1, ui::rulerHeight);
     g.fillRect(0, rulerY + ui::rulerHeight - 1, width, 1);
-    g.setColour(juce::Colour(0xff9ba6b2));
+    g.setColour(Colour::textSoft);
     g.setFont(ui::mono(7.0f));
     g.drawText("TRACK / CHANNEL", 13, rulerY + 13, 160, 12, juce::Justification::centredLeft,
                false);
     g.setColour(Colour::accent);
     g.fillEllipse(13.0f, static_cast<float>(rulerY + 48), 4.0f, 4.0f);
-    g.setColour(juce::Colour(0xff56616e));
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(6.0f));
     g.drawText("48 kHz \xc2\xb7 24 bit", 22, rulerY + 44, 120, 12, juce::Justification::centredLeft,
                false);
 
     // Loop strip.
-    g.setColour(juce::Colour(0xff0c0f13));
+    g.setColour(Colour::well);
     g.fillRect(ui::headerWidth, loopY, width - ui::headerWidth, ui::loopStripHeight);
-    g.setColour(juce::Colour(0xff1c222a));
+    g.setColour(Colour::lineSoft);
     g.fillRect(ui::headerWidth, loopY + ui::loopStripHeight - 1, width - ui::headerWidth, 1);
 
     for (double beat = 0.0; beat < beats; beat += 1.0)
@@ -390,11 +390,11 @@ void ArrangementView::paint(juce::Graphics& g)
         if (x < ui::headerWidth || x > width)
             continue;
 
-        g.setColour(juce::Colour(0xff1e242c));
+        g.setColour(Colour::lineSoft);
         g.fillRect(x, static_cast<float>(loopY), 1.0f, static_cast<float>(ui::loopStripHeight));
     }
 
-    g.setColour(juce::Colour(0xff46515e));
+    g.setColour(Colour::faint);
     g.setFont(ui::mono(6.0f));
     g.drawText("LOOP RANGE", ui::headerWidth + 8, loopY + 5, 90, 12,
                juce::Justification::centredLeft, false);
@@ -404,16 +404,16 @@ void ArrangementView::paint(juce::Graphics& g)
     juce::Rectangle<float> loopArea(loopLeft, static_cast<float>(loopY + 4),
                                     juce::jmax(3.0f, loopRight - loopLeft), 11.0f);
     const bool loopOn = project.loopEnabled.load();
-    g.setColour(loopOn ? Colour::accent.withAlpha(0.15f) : ui::accentBlue.withAlpha(0.09f));
+    g.setColour(loopOn ? Colour::accent.withAlpha(0.15f) : Colour::selection.withAlpha(0.09f));
     g.fillRoundedRectangle(loopArea, 2.0f);
-    g.setColour(loopOn ? Colour::accent.withAlpha(0.55f) : ui::accentBlue.withAlpha(0.24f));
+    g.setColour(loopOn ? Colour::accent.withAlpha(0.55f) : Colour::selection.withAlpha(0.24f));
     g.drawRoundedRectangle(loopArea, 2.0f, 1.0f);
-    g.setColour(juce::Colour(0xffcbfff5).withAlpha(0.4f));
+    g.setColour(Colour::accent.withAlpha(0.4f));
     g.fillRect(loopArea.getX() + 1.0f, loopArea.getY() + 2.0f, 2.0f, loopArea.getHeight() - 4.0f);
     g.fillRect(loopArea.getRight() - 3.0f, loopArea.getY() + 2.0f, 2.0f, loopArea.getHeight() - 4.0f);
 
     // Main ruler with bar markers.
-    g.setColour(juce::Colour(0xff0d1116));
+    g.setColour(Colour::panel);
     g.fillRect(ui::headerWidth, mainRulerY, width - ui::headerWidth, mainRulerH);
 
     for (int bar = 0; bar < project.bars.load(); ++bar)
@@ -425,7 +425,7 @@ void ArrangementView::paint(juce::Graphics& g)
 
         g.setColour(juce::Colours::white.withAlpha(0.11f));
         g.fillRect(x, static_cast<float>(mainRulerY), 1.0f, static_cast<float>(mainRulerH));
-        g.setColour(juce::Colour(0xff687482));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(8.0f));
         g.drawText(juce::String(bar + 1), static_cast<int>(x) + 6, mainRulerY + 6, 30, 12,
                    juce::Justification::centredLeft, false);
@@ -477,7 +477,7 @@ void ArrangementView::paint(juce::Graphics& g)
 
         // Header.
         const bool trackSelected = trackIndex == selectedTrack;
-        g.setColour(trackSelected ? ui::headerSelectedColour : ui::headerColour);
+        g.setColour(trackSelected ? Colour::panelRaised : Colour::panel);
         g.fillRect(0, static_cast<int>(lane.getY()), ui::headerWidth, ui::rowHeight);
         g.setGradientFill(juce::ColourGradient(juce::Colours::white.withAlpha(0.02f), 0.0f,
                                                lane.getY(), juce::Colours::transparentBlack,
@@ -487,26 +487,26 @@ void ArrangementView::paint(juce::Graphics& g)
         g.fillRect(0, static_cast<int>(lane.getY()), 3, ui::rowHeight);
 
         const int indexY = static_cast<int>(lane.getY()) + 14;
-        g.setColour(juce::Colour(0xff46515e));
+        g.setColour(Colour::faint);
         g.setFont(ui::mono(7.0f));
         g.drawText(juce::String(trackIndex + 1).paddedLeft('0', 2), 14, indexY, 20, 14,
                    juce::Justification::centredLeft, false);
 
-        g.setColour(juce::Colour(0xffcfd7df));
+        g.setColour(Colour::text);
         g.setFont(ui::sans(11.5f, true));
         g.drawText(track.name, 34, indexY - 2, ui::headerWidth - 78, 18,
                    juce::Justification::centredLeft, true);
 
         juce::Rectangle<int> badge(ui::headerWidth - 30, indexY, 20, 18);
-        g.setColour(juce::Colour(0xff11151a));
+        g.setColour(Colour::well);
         g.fillRoundedRectangle(badge.toFloat(), 3.0f);
-        g.setColour(juce::Colour(0xff29313a));
+        g.setColour(Colour::line);
         g.drawRoundedRectangle(badge.toFloat(), 3.0f, 1.0f);
         ui::drawIcon(g, track.instrument.equalsIgnoreCase("Audio") ? Icon::wave : Icon::piano,
-                     badge.toFloat().reduced(3.5f), juce::Colour(0xff66717e), 1.2f);
+                     badge.toFloat().reduced(3.5f), Colour::dim, 1.2f);
 
         const int bottomY = indexY + 27;
-        g.setColour(juce::Colour(0xff5d6875));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(6.0f));
         g.drawText(presetLabel(track), 34, bottomY, 96, 14, juce::Justification::centredLeft,
                    true);
@@ -524,25 +524,25 @@ void ArrangementView::paint(juce::Graphics& g)
             juce::Rectangle<float> area(static_cast<float>(buttonX), static_cast<float>(bottomY),
                                         18.0f, 17.0f);
             g.setColour(active ? (button == 0 ? Colour::amber.withAlpha(0.12f)
-                                             : button == 1 ? ui::soloYellow.withAlpha(0.12f)
+                                             : button == 1 ? Colour::solo.withAlpha(0.12f)
                                                            : Colour::danger.withAlpha(0.14f))
-                               : juce::Colour(0xff12161b));
+                               : Colour::control);
             g.fillRoundedRectangle(area, 3.0f);
             g.setColour(active ? (button == 0 ? Colour::amber.withAlpha(0.45f)
-                                             : button == 1 ? ui::soloYellow.withAlpha(0.5f)
+                                             : button == 1 ? Colour::solo.withAlpha(0.5f)
                                                            : Colour::danger.withAlpha(0.52f))
-                               : juce::Colour(0xff2a323c));
+                               : Colour::line);
             g.drawRoundedRectangle(area, 3.0f, 1.0f);
             g.setColour(active ? (button == 0 ? Colour::amber
-                                             : button == 1 ? ui::soloYellow
-                                                           : juce::Colour(0xffff8b99))
-                               : juce::Colour(0xff687481));
+                                             : button == 1 ? Colour::solo
+                                                           : Colour::record)
+                               : Colour::dim);
             g.setFont(ui::mono(6.5f));
             g.drawText(button == 0 ? "M" : button == 1 ? "S" : "R", area.toNearestInt(),
                        juce::Justification::centred, false);
         }
 
-        g.setColour(juce::Colour(0xff505b68));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(6.0f));
         g.drawText(ui::dbLabel(track.gain.load()) + " dB", ui::headerWidth - 48, bottomY, 38, 14,
                    juce::Justification::centredRight, false);
@@ -552,7 +552,7 @@ void ArrangementView::paint(juce::Graphics& g)
                    1);
 
         // Lane background and grid.
-        g.setColour(trackSelected ? ui::laneSelectedColour : ui::laneColour);
+        g.setColour(trackSelected ? Colour::panel : Colour::backdrop);
         g.fillRect(lane);
 
         for (double beat = 0.0; beat <= beats; beat += 0.25)
@@ -583,31 +583,31 @@ void ArrangementView::paint(juce::Graphics& g)
 
             const bool selected = trackIndex == selectedTrack && clipIndex == selectedClip;
             auto base = clip.colour;
-            auto topMix = ui::mix(base, juce::Colour(0xff151a21), 0.7f);
-            auto bottomMix = ui::mix(base, juce::Colour(0xff11151b), 0.88f);
+            auto topMix = ui::mix(base, Colour::panelRaised, 0.7f);
+            auto bottomMix = ui::mix(base, Colour::control, 0.88f);
 
             g.setGradientFill(juce::ColourGradient(topMix, area.getX(), area.getY(), bottomMix,
                                                    area.getX(), area.getBottom(), false));
             g.fillRoundedRectangle(area, 5.0f);
             g.setColour(selected ? ui::mix(base, juce::Colours::white, 0.82f)
-                                 : ui::mix(base, juce::Colour(0xff252c35), 0.55f));
+                                 : ui::mix(base, Colour::lineSoft, 0.55f));
             g.drawRoundedRectangle(area, 5.0f, selected ? 1.4f : 1.0f);
 
             juce::Rectangle<float> head(area.getX() + 1.0f, area.getY() + 1.0f,
                                         area.getWidth() - 2.0f, 19.0f);
-            g.setColour(juce::Colour(0xff070a0e).withAlpha(0.25f));
+            g.setColour(Colour::bg.withAlpha(0.25f));
             g.fillRect(head);
             g.setColour(ui::mix(base, juce::Colours::transparentBlack, 0.2f));
             g.fillRect(head.getX(), head.getBottom(), head.getWidth(), 1.0f);
 
             auto headText = head.reduced(7.0f, 0.0f);
-            g.setColour(juce::Colour(0xffedf1f4));
+            g.setColour(Colour::text);
             g.setFont(ui::sans(9.0f, true));
             g.drawText(clip.name, headText, juce::Justification::centredLeft, true);
 
             const auto tagText = clip.isAudio() ? juce::String("AUDIO")
                                                 : juce::String(clip.notes.size()) + " NOTES";
-            g.setColour(ui::mix(base, juce::Colour(0xffcbd3db), 0.25f));
+            g.setColour(ui::mix(base, Colour::textSoft, 0.25f));
             g.setFont(ui::mono(5.5f));
             g.drawText(tagText, headText, juce::Justification::centredRight, false);
 
@@ -667,7 +667,7 @@ void ArrangementView::paint(juce::Graphics& g)
 
                     const float level = std::abs(data[sample]);
                     const auto barHeight = juce::jlimit(1.0f, body.getHeight(), level * body.getHeight());
-                    g.setColour(ui::mix(base, juce::Colour(0xfff1f6fa), 0.4f).withAlpha(0.52f));
+                    g.setColour(ui::mix(base, Colour::text, 0.4f).withAlpha(0.52f));
                     g.fillRect(body.getX() + point, body.getCentreY() - barHeight * 0.5f, 1.0f,
                                barHeight);
                 }
@@ -689,8 +689,8 @@ void ArrangementView::paint(juce::Graphics& g)
             ui::drawIcon(g, Icon::upload,
                          juce::Rectangle<float>(static_cast<float>(ui::headerWidth + 22),
                                                 lane.getCentreY() - 7.0f, 14.0f, 14.0f),
-                         juce::Colour(0xff52606d), 1.1f);
-            g.setColour(juce::Colour(0xff46515e));
+                         Colour::dim, 1.1f);
+            g.setColour(Colour::faint);
             g.setFont(ui::mono(6.5f));
             g.drawText("DROP OR IMPORT AUDIO TO THIS TRACK", ui::headerWidth + 42,
                        static_cast<int>(lane.getCentreY() - 8), 260, 16,
@@ -708,7 +708,7 @@ void ArrangementView::paint(juce::Graphics& g)
 
     if (usedBottom < height)
     {
-        g.setColour(juce::Colour(0xff0a0d11));
+        g.setColour(Colour::backdrop);
         g.fillRect(0, usedBottom, width, height - usedBottom);
     }
 
@@ -719,11 +719,11 @@ void ArrangementView::paint(juce::Graphics& g)
     if (height > footerSpace + tracksTop)
     {
         const int footerY = height - footerSpace;
-        g.setColour(juce::Colour(0xff0b0e12));
+        g.setColour(Colour::well);
         g.fillRect(0, footerY, width, footerSpace);
-        g.setColour(juce::Colour(0xff1b2129));
+        g.setColour(Colour::lineSoft);
         g.fillRect(0, footerY, width, 1);
-        g.setColour(juce::Colour(0xff3f4955));
+        g.setColour(Colour::faint);
         g.setFont(ui::mono(6.0f));
         g.drawText("END", width - 54, footerY, 40, footerSpace, juce::Justification::centredRight,
                    false);
@@ -733,14 +733,14 @@ void ArrangementView::paint(juce::Graphics& g)
     if (maxScroll > 0.0)
     {
         const auto barY = static_cast<float>(height - 8);
-        g.setColour(juce::Colour(0xff0a0d10));
+        g.setColour(Colour::backdrop);
         g.fillRect(static_cast<float>(ui::headerWidth), barY,
                    static_cast<float>(width - ui::headerWidth), 8.0f);
         const auto thumbWidth = juce::jmax(40.0f, static_cast<float>(laneWidth)
                                                      * static_cast<float>(laneWidth / contentWidth));
         const auto thumbX = static_cast<float>(ui::headerWidth)
                             + static_cast<float>((laneWidth - thumbWidth) * (scrollX / maxScroll));
-        g.setColour(juce::Colour(0xff313945));
+        g.setColour(Colour::line);
         g.fillRoundedRectangle(thumbX, barY + 1.0f, thumbWidth, 6.0f, 3.0f);
     }
 }

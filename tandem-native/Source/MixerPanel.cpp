@@ -75,6 +75,13 @@ int MixerPanel::trackAtPoint(int x, int y) const
     return index < static_cast<int>(project.tracks.size()) ? index : -1;
 }
 
+juce::Rectangle<int> MixerPanel::insertTagBounds(int trackIndex, int tagIndex) const
+{
+    const auto strip = stripBounds(trackIndex);
+    const int tagStart = strip.getCentreX() - 36;
+    return { tagStart + tagIndex * 25, strip.getBottom() - 44, 22, 12 };
+}
+
 int MixerPanel::buttonAtPoint(int trackIndex, int x, int y) const
 {
     if (trackIndex < 0 || trackIndex >= static_cast<int>(project.tracks.size()))
@@ -102,31 +109,31 @@ void MixerPanel::paint(juce::Graphics& g)
     const int height = getHeight();
     const int count = static_cast<int>(project.tracks.size());
 
-    g.fillAll(juce::Colour(0xff0b0e12));
+    g.fillAll(Colour::well);
 
     // Top line.
-    g.setColour(juce::Colour(0xff0e1216));
+    g.setColour(Colour::panel);
     g.fillRect(0, 0, width, topLineHeight);
-    g.setColour(juce::Colour(0xff1b2129));
+    g.setColour(Colour::lineSoft);
     g.fillRect(0, topLineHeight - 1, width, 1);
 
     ui::drawIcon(g, Icon::mixer, juce::Rectangle<float>(13.0f, 9.0f, 15.0f, 15.0f),
                  Colour::accent.withAlpha(0.8f), 1.2f);
-    g.setColour(juce::Colour(0xff9ca7b2));
+    g.setColour(Colour::textSoft);
     g.setFont(ui::mono(7.0f));
     g.drawText("CONSOLE", 35, 6, 70, 20, juce::Justification::centredLeft, false);
-    g.setColour(juce::Colour(0xff4f5b67));
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(6.0f));
     g.drawText(juce::String(count) + " CHANNELS \xc2\xb7 MASTER BUS", 92, 6, 220, 20,
                juce::Justification::centredLeft, false);
 
-    g.setColour(juce::Colour(0xff4c5763));
+    g.setColour(Colour::faint);
     g.setFont(ui::mono(5.5f));
     g.drawText("POST-FADER METERS", width - 236, 6, 120, 20, juce::Justification::centredRight,
                false);
     g.setColour(Colour::accent);
     g.fillEllipse(static_cast<float>(width - 112), 14.0f, 3.0f, 3.0f);
-    g.setColour(juce::Colour(0xff4c5763));
+    g.setColour(Colour::faint);
     g.drawText("LIMITER ON", width - 104, 6, 76, 20, juce::Justification::centredLeft, false);
 
     // Channel strips.
@@ -139,9 +146,9 @@ void MixerPanel::paint(juce::Graphics& g)
             break;
 
         const bool selected = index == selectedTrack;
-        g.setColour(selected ? juce::Colour(0xff161b22) : juce::Colour(0xff101419));
+        g.setColour(selected ? Colour::panelRaised : Colour::panel);
         g.fillRect(strip);
-        g.setColour(juce::Colour(0xff1b2129));
+        g.setColour(Colour::lineSoft);
         g.fillRect(strip.getRight() - 1, strip.getY(), 1, strip.getHeight());
 
         g.setColour(track.colour.withAlpha(selected ? 1.0f : 0.72f));
@@ -149,15 +156,15 @@ void MixerPanel::paint(juce::Graphics& g)
 
         // Heading.
         const auto heading = strip.withHeight(22).withTrimmedTop(6);
-        g.setColour(juce::Colour(0xff45515e));
+        g.setColour(Colour::faint);
         g.setFont(ui::mono(5.5f));
         g.drawText(juce::String(index + 1).paddedLeft('0', 2), strip.getX() + 8,
                    heading.getY(), 18, 18, juce::Justification::centredLeft, false);
-        g.setColour(juce::Colour(0xffb9c3cd));
+        g.setColour(Colour::textSoft);
         g.setFont(ui::sans(8.5f, true));
         g.drawText(track.name, strip.getX() + 26, heading.getY(), strip.getWidth() - 54, 18,
                    juce::Justification::centredLeft, true);
-        g.setColour(juce::Colour(0xff4c5865));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(4.7f));
         g.drawText(track.instrument.equalsIgnoreCase("Audio") ? "AUD"
                                                               : track.instrument.toUpperCase(),
@@ -166,25 +173,25 @@ void MixerPanel::paint(juce::Graphics& g)
 
         // Pan.
         const auto pan = panBounds(index);
-        g.setColour(juce::Colour(0xff576370));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(4.8f));
         g.drawText("PAN", strip.getX() + 8, pan.getY() - 12, 40, 10,
                    juce::Justification::centredLeft, false);
-        g.setColour(juce::Colour(0xff687481));
+        g.setColour(Colour::dim);
         g.drawText(ui::panLabel(track.pan.load()), strip.getX() + 8, pan.getY() - 12,
                    strip.getWidth() - 16, 10, juce::Justification::centredRight, false);
 
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff28313b), 0.0f,
+        g.setGradientFill(juce::ColourGradient(Colour::line, 0.0f,
                                                static_cast<float>(pan.getCentreY()),
-                                               juce::Colour(0xff4b5763),
+                                               Colour::faint,
                                                static_cast<float>(pan.getCentreX()),
                                                static_cast<float>(pan.getCentreY()), false));
         g.fillRoundedRectangle(static_cast<float>(pan.getX()),
                                static_cast<float>(pan.getCentreY()) - 1.0f,
                                static_cast<float>(pan.getWidth()), 2.0f, 1.0f);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff4b5763), 0.0f,
+        g.setGradientFill(juce::ColourGradient(Colour::faint, 0.0f,
                                                static_cast<float>(pan.getCentreY()),
-                                               juce::Colour(0xff28313b),
+                                               Colour::line,
                                                static_cast<float>(pan.getRight()),
                                                static_cast<float>(pan.getCentreY()), false));
         g.fillRect(juce::Rectangle<float>(static_cast<float>(pan.getCentreX()),
@@ -193,10 +200,10 @@ void MixerPanel::paint(juce::Graphics& g)
 
         const float panX = static_cast<float>(pan.getX())
                            + static_cast<float>(pan.getWidth()) * (track.pan.load() + 1.0f) * 0.5f;
-        g.setColour(juce::Colour(0xffc4cdd5));
+        g.setColour(Colour::textSoft);
         g.fillRoundedRectangle(panX - 3.5f, static_cast<float>(pan.getCentreY()) - 4.5f, 7.0f, 9.0f,
                                2.0f);
-        g.setColour(juce::Colour(0xff67727e));
+        g.setColour(Colour::dim);
         g.drawRoundedRectangle(panX - 3.5f, static_cast<float>(pan.getCentreY()) - 4.5f, 7.0f, 9.0f,
                                2.0f, 1.0f);
 
@@ -206,7 +213,7 @@ void MixerPanel::paint(juce::Graphics& g)
         const float trackTop = static_cast<float>(fader.getY() + 4);
         const float trackBottom = static_cast<float>(fader.getBottom() - 4);
 
-        g.setColour(juce::Colour(0xff3f4a56));
+        g.setColour(Colour::faint);
         g.setFont(ui::mono(4.4f));
         const char* scaleLabels[5] = { "+6", "0", "-12", "-24", "-48" };
 
@@ -214,26 +221,26 @@ void MixerPanel::paint(juce::Graphics& g)
             g.drawText(scaleLabels[label], fader.getX(), fader.getY() + label * 24, 24, 10,
                        juce::Justification::centredRight, false);
 
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff46525e), trackX, trackTop,
-                                               juce::Colour(0xff27313a), trackX, trackBottom, false));
+        g.setGradientFill(juce::ColourGradient(Colour::faint, trackX, trackTop,
+                                               Colour::line, trackX, trackBottom, false));
         g.fillRoundedRectangle(trackX - 1.5f, trackTop, 3.0f, trackBottom - trackTop, 1.5f);
 
         const float gain = juce::jlimit(0.0f, 1.0f, track.gain.load());
         const float thumbY = trackBottom - (trackBottom - trackTop) * gain;
         juce::Rectangle<float> thumb(trackX - 9.0f, thumbY - 5.0f, 18.0f, 10.0f);
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xffe0e6eb), thumb.getX(), thumb.getY(),
-                                               juce::Colour(0xffa9b3bd), thumb.getX(),
+        g.setGradientFill(juce::ColourGradient(Colour::text, thumb.getX(), thumb.getY(),
+                                               Colour::textSoft, thumb.getX(),
                                                thumb.getBottom(), false));
         g.fillRoundedRectangle(thumb, 2.0f);
-        g.setColour(juce::Colour(0xff697581));
+        g.setColour(Colour::dim);
         g.drawRoundedRectangle(thumb, 2.0f, 1.0f);
         g.setColour(juce::Colours::white.withAlpha(0.6f));
         g.fillRect(thumb.getX() + 2.0f, thumb.getY() + 1.0f, thumb.getWidth() - 4.0f, 1.0f);
 
         juce::Rectangle<float> meter(trackX + 14.0f, trackTop, 7.0f, trackBottom - trackTop);
-        g.setColour(juce::Colour(0xff07090b));
+        g.setColour(Colour::bg);
         g.fillRoundedRectangle(meter, 2.0f);
-        g.setColour(juce::Colour(0xff232b34));
+        g.setColour(Colour::lineSoft);
         g.drawRoundedRectangle(meter, 2.0f, 1.0f);
 
         const float level = juce::jlimit(0.0f, 1.0f, std::sqrt(track.peak.load()));
@@ -244,45 +251,47 @@ void MixerPanel::paint(juce::Graphics& g)
             const float fillHeight = fill.getHeight() * level;
             juce::Rectangle<float> fillArea(fill.getX(), fill.getBottom() - fillHeight,
                                             fill.getWidth(), fillHeight);
-            g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff08570), 0.0f, fill.getY(),
-                                                   juce::Colour(0xff55cfa9), 0.0f, fill.getBottom(),
+            g.setGradientFill(juce::ColourGradient(Colour::amber, 0.0f, fill.getY(),
+                                                   Colour::accent, 0.0f, fill.getBottom(),
                                                    false));
             g.fillRect(fillArea);
         }
 
-        g.setColour(juce::Colour(0xff65717e));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(5.2f));
         g.drawText(ui::dbLabel(track.gain.load()), strip.getRight() - 28, fader.getBottom() - 14,
                    22, 12, juce::Justification::centredRight, false);
 
         // Insert tags.
         const int insertY = strip.getBottom() - 44;
-        g.setColour(juce::Colour(0xff1d242c));
+        g.setColour(Colour::lineSoft);
         g.fillRect(strip.getX() + 8, insertY - 5, strip.getWidth() - 16, 1);
 
+        const bool hasInstrument = track.instrumentPlugin != nullptr
+                                   || track.instrumentPluginPath.isNotEmpty();
         const bool hasFx = track.plugin != nullptr || track.pluginPath.isNotEmpty();
         const bool hasAuto = !track.volumeAutomation.empty() || !track.panAutomation.empty();
-        auto paintTag = [&](int x, const juce::String& text, bool on, bool autoTag)
+        auto paintTag = [&](const juce::Rectangle<int>& bounds, const juce::String& text, bool on,
+                            bool autoTag)
         {
-            juce::Rectangle<float> area(static_cast<float>(x), static_cast<float>(insertY),
-                                        22.0f, 12.0f);
-            g.setColour(on ? (autoTag ? ui::accentBlue.withAlpha(0.2f)
+            juce::Rectangle<float> area = bounds.toFloat();
+            g.setColour(on ? (autoTag ? Colour::selection.withAlpha(0.2f)
                                       : Colour::accent.withAlpha(0.2f))
-                           : juce::Colour(0xff252d36));
+                           : Colour::panelHigh);
             g.fillRoundedRectangle(area, 2.0f);
-            g.setColour(on ? (autoTag ? ui::accentBlue.withAlpha(0.24f)
+            g.setColour(on ? (autoTag ? Colour::selection.withAlpha(0.24f)
                                       : Colour::accent.withAlpha(0.24f))
-                           : juce::Colour(0xff252d36));
+                           : Colour::panelHigh);
             g.drawRoundedRectangle(area, 2.0f, 1.0f);
-            g.setColour(on ? (autoTag ? juce::Colour(0xff7f9fd8) : juce::Colour(0xff6c9f94))
-                           : juce::Colour(0xff3f4955));
-            g.setFont(ui::mono(5.0f));
+            g.setColour(on ? (autoTag ? Colour::text : Colour::accent)
+                           : Colour::muted);
+            g.setFont(ui::mono(6.0f));
             g.drawText(text, area, juce::Justification::centred, false);
         };
 
-        const int tagStart = strip.getCentreX() - 25;
-        paintTag(tagStart, "FX", hasFx, false);
-        paintTag(tagStart + 26, "AUTO", hasAuto, true);
+        paintTag(insertTagBounds(index, 0), "INS", hasInstrument, false);
+        paintTag(insertTagBounds(index, 1), "FX", hasFx, false);
+        paintTag(insertTagBounds(index, 2), "AUTO", hasAuto, true);
 
         // Buttons.
         const bool isAudio = track.instrument.equalsIgnoreCase("Audio");
@@ -297,19 +306,19 @@ void MixerPanel::paint(juce::Graphics& g)
             juce::Rectangle<float> area(static_cast<float>(buttonStart + button * 25),
                                         static_cast<float>(buttonY), 22.0f, 18.0f);
             g.setColour(active ? (button == 0 ? Colour::amber.withAlpha(0.11f)
-                                             : button == 1 ? ui::soloYellow.withAlpha(0.1f)
+                                             : button == 1 ? Colour::solo.withAlpha(0.1f)
                                                            : Colour::danger.withAlpha(0.12f))
-                               : juce::Colour(0xff11151a));
+                               : Colour::control);
             g.fillRoundedRectangle(area, 3.0f);
             g.setColour(active ? (button == 0 ? Colour::amber.withAlpha(0.45f)
-                                             : button == 1 ? ui::soloYellow.withAlpha(0.48f)
+                                             : button == 1 ? Colour::solo.withAlpha(0.48f)
                                                            : Colour::danger.withAlpha(0.48f))
-                               : juce::Colour(0xff2a323c));
+                               : Colour::line);
             g.drawRoundedRectangle(area, 3.0f, 1.0f);
             g.setColour(active ? (button == 0 ? Colour::amber
-                                             : button == 1 ? ui::soloYellow
-                                                           : juce::Colour(0xffff8b99))
-                               : juce::Colour(0xff5f6b77));
+                                             : button == 1 ? Colour::solo
+                                                           : Colour::record)
+                               : Colour::dim);
             g.setFont(ui::mono(6.5f));
             g.drawText(button == 0 ? "M" : button == 1 ? "S" : "R", area.toNearestInt(),
                        juce::Justification::centred, false);
@@ -329,14 +338,14 @@ void MixerPanel::paint(juce::Graphics& g)
         const float dashes[] = { 4.0f, 4.0f };
         juce::Path dashedPath;
         stroke.createDashedStroke(dashedPath, dashed, dashes, 2);
-        g.setColour(juce::Colour(0xff2a333d));
+        g.setColour(Colour::line);
         g.fillPath(dashedPath);
         juce::Rectangle<float> circle(static_cast<float>(addArea.getCentreX() - 12),
                                       static_cast<float>(addArea.getCentreY() - 34), 25.0f, 25.0f);
-        g.setColour(juce::Colour(0xff2b343e));
+        g.setColour(Colour::line);
         g.drawEllipse(circle, 1.0f);
-        ui::drawIcon(g, Icon::plus, circle.reduced(6.0f), juce::Colour(0xff4d5966), 1.2f);
-        g.setColour(juce::Colour(0xff4d5966));
+        ui::drawIcon(g, Icon::plus, circle.reduced(6.0f), Colour::dim, 1.2f);
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(5.5f));
         g.drawText("ADD TRACK", addArea.getX(), addArea.getCentreY() - 2, addArea.getWidth(), 14,
                    juce::Justification::centred, false);
@@ -349,17 +358,17 @@ void MixerPanel::paint(juce::Graphics& g)
                                            static_cast<float>(master.getY()),
                                            juce::Colours::transparentBlack, 0.0f,
                                            static_cast<float>(master.getY() + 100), false));
-    g.setColour(juce::Colour(0xff13171d));
+    g.setColour(Colour::control);
     g.fillRect(master);
     g.setGradientFill(juce::ColourGradient(Colour::accent.withAlpha(0.025f), 0.0f,
                                            static_cast<float>(master.getY()),
                                            juce::Colours::transparentBlack, 0.0f,
                                            static_cast<float>(master.getY() + 100), false));
     g.fillRect(master);
-    g.setColour(juce::Colour(0xff2a323c));
+    g.setColour(Colour::line);
     g.fillRect(master.getX(), master.getY(), 1, master.getHeight());
 
-    g.setColour(juce::Colour(0xffa9b3be));
+    g.setColour(Colour::textSoft);
     g.setFont(ui::mono(6.5f));
     g.drawText("MASTER", master.getX() + 8, master.getY() + 7, 60, 18,
                juce::Justification::centredLeft, false);
@@ -372,25 +381,25 @@ void MixerPanel::paint(juce::Graphics& g)
     const float masterTop = static_cast<float>(masterFader.getY());
     const float masterBottom = static_cast<float>(masterFader.getBottom());
 
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff46525e), masterX, masterTop,
-                                           juce::Colour(0xff27313a), masterX, masterBottom, false));
+    g.setGradientFill(juce::ColourGradient(Colour::faint, masterX, masterTop,
+                                           Colour::line, masterX, masterBottom, false));
     g.fillRoundedRectangle(masterX - 1.5f, masterTop, 3.0f, masterBottom - masterTop, 1.5f);
 
     const float masterGain = juce::jlimit(0.0f, 1.0f, project.masterGain.load());
     const float masterThumbY = masterBottom - (masterBottom - masterTop) * masterGain;
     juce::Rectangle<float> masterThumb(masterX - 9.0f, masterThumbY - 5.0f, 18.0f, 10.0f);
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xffe0e6eb), masterThumb.getX(),
-                                           masterThumb.getY(), juce::Colour(0xffa9b3bd),
+    g.setGradientFill(juce::ColourGradient(Colour::text, masterThumb.getX(),
+                                           masterThumb.getY(), Colour::textSoft,
                                            masterThumb.getX(), masterThumb.getBottom(), false));
     g.fillRoundedRectangle(masterThumb, 2.0f);
-    g.setColour(juce::Colour(0xff697581));
+    g.setColour(Colour::dim);
     g.drawRoundedRectangle(masterThumb, 2.0f, 1.0f);
 
     juce::Rectangle<float> masterMeter(masterX + 14.0f, masterTop, 11.0f,
                                        masterBottom - masterTop);
-    g.setColour(juce::Colour(0xff07090b));
+    g.setColour(Colour::bg);
     g.fillRoundedRectangle(masterMeter, 2.0f);
-    g.setColour(juce::Colour(0xff232b34));
+    g.setColour(Colour::lineSoft);
     g.drawRoundedRectangle(masterMeter, 2.0f, 1.0f);
     const float masterLevel = juce::jlimit(0.0f, 1.0f, std::sqrt(project.masterPeak.load()));
 
@@ -398,32 +407,32 @@ void MixerPanel::paint(juce::Graphics& g)
     {
         auto fill = masterMeter.reduced(1.5f);
         const float fillHeight = fill.getHeight() * masterLevel;
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff08570), 0.0f, fill.getY(),
-                                               juce::Colour(0xff55cfa9), 0.0f, fill.getBottom(),
+        g.setGradientFill(juce::ColourGradient(Colour::amber, 0.0f, fill.getY(),
+                                               Colour::accent, 0.0f, fill.getBottom(),
                                                false));
         g.fillRect(juce::Rectangle<float>(fill.getX(), fill.getBottom() - fillHeight,
                                           fill.getWidth(), fillHeight));
     }
 
-    g.setColour(juce::Colour(0xff7d8995));
+    g.setColour(Colour::muted);
     g.setFont(ui::mono(6.0f));
     g.drawText(ui::dbLabel(project.masterGain.load()) + " dB", master.getX(),
                master.getBottom() - 46, master.getWidth(), 12, juce::Justification::centred,
                false);
-    g.setColour(juce::Colour(0xff4a5561));
+    g.setColour(Colour::faint);
     g.setFont(ui::mono(4.5f));
     g.drawText("L", master.getX() + 40, master.getBottom() - 32, 10, 10,
                juce::Justification::centred, false);
     g.drawText("R", master.getRight() - 16, master.getBottom() - 32, 10, 10,
                juce::Justification::centred, false);
 
-    g.setColour(juce::Colour(0xff252d36));
+    g.setColour(Colour::panelHigh);
     g.fillRect(master.getX() + 8, master.getBottom() - 24, master.getWidth() - 16, 1);
     ui::drawIcon(g, Icon::headphones,
                  juce::Rectangle<float>(static_cast<float>(master.getX() + 28),
                                         static_cast<float>(master.getBottom() - 20), 13.0f, 13.0f),
-                 juce::Colour(0xff56626e), 1.1f);
-    g.setColour(juce::Colour(0xff56626e));
+                 Colour::dim, 1.1f);
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(5.0f));
     g.drawText("MAIN OUT", master.getX() + 45, master.getBottom() - 20, 60, 14,
                juce::Justification::centredLeft, false);
@@ -477,6 +486,18 @@ void MixerPanel::mouseDown(const juce::MouseEvent& event)
 
     if (onSelectTrack)
         onSelectTrack(index);
+
+    const auto insertTags = insertTagBounds(index, 0)
+                                .getUnion(insertTagBounds(index, 1))
+                                .expanded(2, 4);
+
+    if (insertTags.contains(event.getPosition()))
+    {
+        if (onFxRequested)
+            onFxRequested(index);
+
+        return;
+    }
 
     const int button = buttonAtPoint(index, event.x, event.y);
 

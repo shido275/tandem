@@ -20,19 +20,6 @@ constexpr int dockHeight = 292;
 constexpr int dockTabsHeight = 37;
 constexpr int defaultPxPerBeat = 60;
 
-inline const juce::Colour laneColour { 0xff0e1217 };
-inline const juce::Colour laneSelectedColour { 0xff10151b };
-inline const juce::Colour headerColour { 0xff101419 };
-inline const juce::Colour headerSelectedColour { 0xff171c23 };
-inline const juce::Colour accentBlue { 0xff7fa3ff };
-inline const juce::Colour soloYellow { 0xffe5cf6b };
-
-inline const juce::Colour trackColours[] = {
-    juce::Colour(0xfff0a35f), juce::Colour(0xff68c9a6), juce::Colour(0xff7ea2ff),
-    juce::Colour(0xfff37996), juce::Colour(0xffb18cf2), juce::Colour(0xff93a0ad),
-    juce::Colour(0xffe5cf6b)
-};
-
 inline juce::Font sans(float height, bool bold = false)
 {
     return juce::Font(juce::FontOptions("Ubuntu", height,
@@ -77,7 +64,7 @@ enum class Icon
     rewind, play, pause, stop, record, loop, metronome, upload, download,
     settings, help, grid, undo, redo, flag, scissors, copy, trash, plus,
     piano, magnet, zoomIn, zoomOut, mixer, automation, sliders, wave,
-    chevronDown, x, headphones
+    chevronDown, x, headphones, script, note
 };
 
 inline void drawIcon(juce::Graphics& g, Icon icon, juce::Rectangle<float> area,
@@ -325,6 +312,31 @@ inline void drawIcon(juce::Graphics& g, Icon icon, juce::Rectangle<float> area,
             g.fillRect(juce::Rectangle<float>(point(10, 18), point(13, 24)));
             g.fillRect(juce::Rectangle<float>(point(19, 18), point(22, 24)));
             break;
+
+        case Icon::script:
+            g.drawRoundedRectangle(juce::Rectangle<float>(point(8, 6), point(24, 26)),
+                                   1.5f * scale, thickness * scale * 1.3f);
+            strokeLine(11, 11, 21, 11);
+            strokeLine(11, 16, 21, 16);
+            strokeLine(11, 21, 17, 21);
+            break;
+
+        case Icon::note:
+        {
+            juce::Path page;
+            page.startNewSubPath(point(9, 6));
+            page.lineTo(point(19, 6));
+            page.lineTo(point(24, 11));
+            page.lineTo(point(24, 26));
+            page.lineTo(point(9, 26));
+            page.closeSubPath();
+            g.strokePath(page, juce::PathStrokeType(thickness * scale * 1.3f));
+            strokeLine(19, 6, 19, 11);
+            strokeLine(19, 11, 24, 11);
+            strokeLine(12, 16, 21, 16);
+            strokeLine(12, 20, 21, 20);
+            break;
+        }
     }
 }
 

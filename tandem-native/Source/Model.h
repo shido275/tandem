@@ -1,7 +1,9 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "Theme.h"
 #include <atomic>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -27,6 +29,23 @@ struct Marker
 {
     juce::String name;
     double beat = 0.0;
+    int id = -1;
+};
+
+// Song information and project notes, in the style of a DAW project info page.
+struct ProjectMetadata
+{
+    juce::String artist;
+    juce::String album;
+    juce::String genre;
+    juce::String year;
+    juce::String musicalKey;
+    juce::String copyright;
+    juce::String notes;
+    juce::String lyrics;
+    juce::String musicBrainzId;
+    juce::String musicBrainzType;
+    juce::String musicBrainzUrl;
 };
 
 enum class ModDeviceType { lfo, envelope, random, step, macro };
@@ -173,6 +192,8 @@ inline void evaluateModRack(const ModRack& rack, double seconds, float& volume, 
 
 struct Clip
 {
+    // Stable identity for ARA audio sources. It survives saves and clip moves.
+    juce::String id;
     juce::String name;
     double start = 0.0;
     double length = 4.0;
@@ -180,6 +201,8 @@ struct Clip
     float gain = 1.0f;
     double fadeIn = 0.0;
     double fadeOut = 0.0;
+    double snapOffset = 0.0;
+    bool selected = false;
     std::vector<Note> notes;
 
     // Audio clips point at a file and hold the decoded buffer while loaded.
@@ -201,6 +224,7 @@ struct Track
     std::atomic<float> pan { 0.0f };
     std::atomic<bool> mute { false };
     std::atomic<bool> solo { false };
+    std::atomic<bool> selected { false };
     std::atomic<bool> armed { false };
     std::atomic<float> peak { 0.0f };
     std::atomic<float> lowpass { 18000.0f };
@@ -216,8 +240,24 @@ struct Track
     std::vector<AutomationPoint> panAutomation;
     ModRack modRack;
 
+    // Hosted effect insert slot. pluginPath/plugin are kept for old projects.
     juce::String pluginPath;
+    juce::String pluginIdentifier;
+    juce::String pluginName;
+    juce::String pluginState;
+    bool pluginAra = false;
     std::shared_ptr<juce::AudioPluginInstance> plugin;
+
+    // Hosted instrument slot. When loaded, this replaces the built-in synth.
+    juce::String instrumentPluginPath;
+    juce::String instrumentPluginIdentifier;
+    juce::String instrumentPluginName;
+    juce::String instrumentPluginState;
+    bool instrumentPluginAra = false;
+    std::shared_ptr<juce::AudioPluginInstance> instrumentPlugin;
+
+    // Script data stored with GetSetMediaTrackInfo_String (P_EXT:...).
+    std::map<juce::String, juce::String> extState;
 };
 
 class Project
@@ -226,6 +266,7 @@ public:
     Project() { buildDemo(); }
 
     juce::String name { "Night Transit" };
+    ProjectMetadata metadata;
     std::atomic<double> bpm { 112.0 };
     std::atomic<int> beatsPerBar { 4 };
     std::atomic<int> bars { 8 };
@@ -233,6 +274,8 @@ public:
     std::atomic<bool> loopEnabled { true };
     std::atomic<double> loopStart { 0.0 };
     std::atomic<double> loopEnd { 32.0 };
+    std::atomic<double> timeSelStart { 0.0 };
+    std::atomic<double> timeSelEnd { 0.0 };
     std::atomic<double> snap { 0.25 };
     std::atomic<float> metronomeLevel { 0.7f };
     std::atomic<int> clickSound { 0 };
@@ -241,6 +284,9 @@ public:
     std::vector<std::unique_ptr<Track>> tracks;
     std::vector<Marker> markers;
     juce::File projectFile;
+
+    // Script data stored with SetProjExtState: section -> key -> value.
+    std::map<juce::String, std::map<juce::String, juce::String>> extState;
 
     // Guards clip, note, automation and marker vectors against edits during playback.
     juce::SpinLock structureLock;
@@ -271,6 +317,58 @@ public:
         return -1;
     }
 
+    // Marker IDs stay stable when other markers are deleted. Markers loaded
+    // or created without an ID get the lowest free non-negative ID.
+    void ensureMarkerIds()
+    {
+        for (size_t index = 0; index < markers.size(); ++index)
+        {
+            bool needsId = markers[index].id < 0;
+
+            if (!needsId)
+                for (size_t previous = 0; previous < index; ++previous)
+                    if (markers[previous].id == markers[index].id)
+                    {
+                        needsId = true;
+                        break;
+                    }
+
+            if (!needsId)
+                continue;
+
+            int candidate = 0;
+            bool used = true;
+
+            while (used)
+            {
+                used = false;
+
+                for (size_t other = 0; other < markers.size(); ++other)
+                    if (other != index && markers[other].id == candidate)
+                    {
+                        used = true;
+                        break;
+                    }
+
+                if (used)
+                    ++candidate;
+            }
+
+            markers[index].id = candidate;
+        }
+    }
+
+    int nextMarkerId() const
+    {
+        int next = 0;
+
+        for (const auto& marker : markers)
+            if (marker.id >= next)
+                next = marker.id + 1;
+
+        return next;
+    }
+
     void clearTracks()
     {
         tracks.clear();
@@ -281,6 +379,7 @@ public:
     {
         Project demo;
         name = demo.name;
+        metadata = demo.metadata;
         bpm.store(demo.bpm.load());
         beatsPerBar.store(demo.beatsPerBar.load());
         bars.store(demo.bars.load());
@@ -288,12 +387,15 @@ public:
         loopEnabled.store(demo.loopEnabled.load());
         loopStart.store(demo.loopStart.load());
         loopEnd.store(demo.loopEnd.load());
+        timeSelStart.store(demo.timeSelStart.load());
+        timeSelEnd.store(demo.timeSelEnd.load());
         snap.store(demo.snap.load());
         metronomeLevel.store(demo.metronomeLevel.load());
         clickSound.store(demo.clickSound.load());
         masterGain.store(demo.masterGain.load());
         masterPeak.store(0.0f);
         markers = demo.markers;
+        extState.clear();
         tracks = std::move(demo.tracks);
         projectFile = juce::File();
     }
@@ -369,12 +471,12 @@ private:
                 clip.name = "Pocket 01";
                 clip.start = bar * 8.0;
                 clip.length = 8.0;
-                clip.colour = juce::Colour(0xfff0a35f);
+                clip.colour = Colour::trackOrange;
                 clip.notes = drumPattern;
                 clips.push_back(clip);
             }
 
-            addTrack("Drum Machine", "Drums", juce::Colour(0xfff0a35f), 0.8f, std::move(clips),
+            addTrack("Drum Machine", "Drums", Colour::trackOrange, 0.8f, std::move(clips),
                      18000.0f, 0.04f, 0.28f);
         }
 
@@ -400,7 +502,7 @@ private:
                     clip.name = name + " bass";
                     clip.start = start;
                     clip.length = 4.0;
-                    clip.colour = juce::Colour(0xff68c9a6);
+                    clip.colour = Colour::trackTeal;
 
                     for (int step = 0; step < 8; ++step)
                         clip.notes.push_back(note(chordRoots[index] + bassPattern[step], step * 0.5,
@@ -414,7 +516,7 @@ private:
                     clip.name = name + " keys";
                     clip.start = start;
                     clip.length = 4.0;
-                    clip.colour = juce::Colour(0xff7ea2ff);
+                    clip.colour = Colour::trackBlue;
                     addChord(clip, 0.0, 3.65,
                              { chordNotes[index][0], chordNotes[index][1], chordNotes[index][2] },
                              72.0f / 127.0f);
@@ -428,7 +530,7 @@ private:
                     clip.name = name + " air";
                     clip.start = start;
                     clip.length = 4.0;
-                    clip.colour = juce::Colour(0xffb18cf2);
+                    clip.colour = Colour::trackViolet;
                     clip.notes.push_back(note(chordNotes[index][0] - 12, 0.0, 3.9, 58.0f / 127.0f));
                     clip.notes.push_back(note(chordNotes[index][1] - 12, 0.0, 3.9, 48.0f / 127.0f));
                     clip.notes.push_back(note(chordNotes[index][2], 0.0, 3.9, 42.0f / 127.0f));
@@ -437,11 +539,11 @@ private:
             }
         }
 
-        addTrack("Sub Bass", "Bass", juce::Colour(0xff68c9a6), 0.72f, std::move(bassClips),
+        addTrack("Sub Bass", "Bass", Colour::trackTeal, 0.72f, std::move(bassClips),
                  900.0f, 0.03f);
 
         {
-            addTrack("Night Keys", "Keys", juce::Colour(0xff7ea2ff), 0.58f, std::move(keyClips),
+            addTrack("Night Keys", "Keys", Colour::trackBlue, 0.58f, std::move(keyClips),
                      4200.0f, 0.2f);
 
             auto& keys = *tracks.back();
@@ -468,7 +570,7 @@ private:
                 clip.name = bar % 2 == 0 ? "Window motif" : "Window motif B";
                 clip.start = bar * 8.0;
                 clip.length = 8.0;
-                clip.colour = juce::Colour(0xfff37996);
+                clip.colour = Colour::trackRose;
 
                 for (int index = 0; index < 9; ++index)
                 {
@@ -480,18 +582,18 @@ private:
                 clips.push_back(clip);
             }
 
-            addTrack("Glass Lead", "Lead", juce::Colour(0xfff37996), 0.46f, std::move(clips),
+            addTrack("Glass Lead", "Lead", Colour::trackRose, 0.46f, std::move(clips),
                      6400.0f, 0.28f, 0.1f, 0.18f);
         }
 
-        addTrack("Air Pad", "Pad", juce::Colour(0xffb18cf2), 0.32f, std::move(padClips),
+        addTrack("Air Pad", "Pad", Colour::trackViolet, 0.32f, std::move(padClips),
                  1500.0f, 0.52f);
 
         {
             auto track = std::make_unique<Track>();
             track->name = "Audio 1";
             track->instrument = "Audio";
-            track->colour = juce::Colour(0xff93a0ad);
+            track->colour = Colour::trackSlate;
             track->gain.store(0.8f);
             track->reverbSend.store(0.08f);
             track->compressor.store(0.1f);
@@ -501,6 +603,15 @@ private:
         markers.push_back({ "Intro", 0.0 });
         markers.push_back({ "Groove", 8.0 });
         markers.push_back({ "Lift", 24.0 });
+
+        metadata.artist = "Tandem";
+        metadata.album = "Demo Sessions";
+        metadata.genre = "Electronic";
+        metadata.year = "2026";
+        metadata.musicalKey = "D minor";
+        metadata.copyright = juce::String::fromUTF8("\xc2\xa9 Tandem Audio");
+        metadata.notes = "Built-in demo song.\nUse Song Information for the project data, "
+                         "or match a song or album with MusicBrainz.";
     }
 };
 } // namespace tandem

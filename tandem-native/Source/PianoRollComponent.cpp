@@ -156,9 +156,9 @@ void PianoRollComponent::paint(juce::Graphics& g)
 {
     g.fillAll(Colour::bg);
 
-    g.setColour(juce::Colour(0xff101419));
+    g.setColour(Colour::panel);
     g.fillRect(0, 0, getWidth(), toolbarHeight);
-    g.setColour(juce::Colour(0xff20262e));
+    g.setColour(Colour::lineSoft);
     g.fillRect(0, toolbarHeight - 1, getWidth(), 1);
 
     auto* clip = getClip();
@@ -168,21 +168,21 @@ void PianoRollComponent::paint(juce::Graphics& g)
         auto area = getLocalBounds().withTrimmedTop(toolbarHeight);
         juce::Rectangle<float> tile(static_cast<float>(area.getCentreX()) - 20.0f,
                                     static_cast<float>(area.getCentreY()) - 56.0f, 40.0f, 40.0f);
-        g.setColour(juce::Colour(0xff13181e));
+        g.setColour(Colour::control);
         g.fillRoundedRectangle(tile, 9.0f);
-        g.setColour(juce::Colour(0xff2b333d));
+        g.setColour(Colour::line);
         g.drawRoundedRectangle(tile, 9.0f, 1.0f);
-        ui::drawIcon(g, ui::Icon::piano, tile.reduced(11.0f), juce::Colour(0xff6f7b87), 1.2f);
-        g.setColour(juce::Colour(0xffe4eaef));
+        ui::drawIcon(g, ui::Icon::piano, tile.reduced(11.0f), Colour::muted, 1.2f);
+        g.setColour(Colour::text);
         g.setFont(ui::sans(16.0f, true));
         g.drawText("Nothing in the editor", area.getX(), area.getCentreY() + 2, area.getWidth(), 22,
                    juce::Justification::centred, false);
-        g.setColour(juce::Colour(0xff6d7884));
+        g.setColour(Colour::muted);
         g.setFont(ui::sans(10.0f));
         g.drawText("Double-click any MIDI clip in the arrangement to open its piano roll.",
                    area.getX(), area.getCentreY() + 26, area.getWidth(), 18,
                    juce::Justification::centred, false);
-        g.setColour(juce::Colour(0xff56626e));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(6.0f));
         g.drawText("DOUBLE-CLICK  add notes   ·   DRAG  move notes   ·   DEL  remove",
                    area.getX(), area.getCentreY() + 52, area.getWidth(), 14,
@@ -192,25 +192,25 @@ void PianoRollComponent::paint(juce::Graphics& g)
 
     ui::drawIcon(g, ui::Icon::piano, juce::Rectangle<float>(12.0f, 13.0f, 14.0f, 14.0f),
                  Colour::accent.withAlpha(0.8f), 1.2f);
-    g.setColour(juce::Colour(0xff929da8));
+    g.setColour(Colour::muted);
     g.setFont(ui::mono(7.0f));
     g.drawText("PIANO ROLL", 32, 11, 74, 18, juce::Justification::centredLeft, false);
 
-    g.setColour(juce::Colour(0xff505c68));
+    g.setColour(Colour::dim);
     g.setFont(ui::mono(5.5f));
     g.drawText(juce::String(clip->notes.size()) + " NOTES", 104, 11, 66, 18,
                juce::Justification::centredLeft, false);
 
     juce::Rectangle<float> nameField(176.0f, 9.0f, 160.0f, 23.0f);
-    g.setColour(juce::Colour(0xff0b0e12));
+    g.setColour(Colour::well);
     g.fillRoundedRectangle(nameField, 4.0f);
-    g.setColour(juce::Colour(0xff2a323c));
+    g.setColour(Colour::line);
     g.drawRoundedRectangle(nameField, 4.0f, 1.0f);
-    g.setColour(juce::Colour(0xffcbd4dc));
+    g.setColour(Colour::textSoft);
     g.setFont(ui::sans(9.5f));
     g.drawText(clip->name, nameField.reduced(7.0f, 0.0f), juce::Justification::centredLeft, true);
 
-    g.setColour(juce::Colour(0xff4d5965));
+    g.setColour(Colour::dim);
     g.setFont(ui::sans(8.5f));
     g.drawText("Double-click the grid to add a note", 350, 11, 260, 18,
                juce::Justification::centredLeft, true);
@@ -227,10 +227,10 @@ void PianoRollComponent::paint(juce::Graphics& g)
         if (black)
             g.setColour(Colour::panel.darker(0.3f));
         else
-            g.setColour(juce::Colour(0xffcfd7df));
+            g.setColour(Colour::text.darker(0.08f));
 
         g.fillRect(0, y, keyboardWidth - 14, rowHeight);
-        g.setColour(black ? juce::Colour(0xff14191f) : juce::Colour(0xffdde3e9));
+        g.setColour(black ? Colour::control : Colour::text);
         g.fillRect(keyboardWidth - 14, y, 14, rowHeight);
         g.setColour(black ? Colour::bg.brighter(0.08f) : Colour::panelHigh);
         g.fillRect(keyboardWidth, y, getWidth() - keyboardWidth, rowHeight);
@@ -239,7 +239,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
         {
             g.setColour(juce::Colours::black.withAlpha(0.16f));
             g.fillRect(keyboardWidth, y, getWidth() - keyboardWidth, rowHeight);
-            g.setColour(juce::Colour(0xff1a2028));
+            g.setColour(Colour::controlHover);
             g.fillRect(0, y, keyboardWidth - 14, rowHeight);
         }
 
@@ -249,7 +249,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
 
         if (pitch % 12 == 0)
         {
-            g.setColour(black ? Colour::muted : juce::Colour(0xff3b4652));
+            g.setColour(black ? Colour::muted : Colour::faint);
             g.setFont(mono(7.0f));
             g.drawText(noteName(pitch), 4, y, keyboardWidth - 18, rowHeight,
                        juce::Justification::centredLeft);

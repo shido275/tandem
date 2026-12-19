@@ -2,8 +2,10 @@
 
 #include <JuceHeader.h>
 #include "AudioEngine.h"
+#include "MusicBrainzClient.h"
 #include "PianoRollComponent.h"
 #include "PluginHost.h"
+#include "ReaScriptEngine.h"
 #include "Theme.h"
 
 namespace tandem
@@ -162,6 +164,7 @@ public:
     std::function<void()> onDuplicateTrack;
     std::function<void()> onDeleteTrack;
     std::function<void()> onRenameTrack;
+    std::function<void(int)> onPluginRequested;
 
 private:
     enum class Target
@@ -183,7 +186,7 @@ private:
         juce::Rectangle<int> colorBar, name, status, instrument, audioInput, armButton;
         juce::Rectangle<int> automationButton, clipCard, clipName, clipDelete;
         juce::Rectangle<int> clipFacts[3];
-        juce::Rectangle<int> swatches[7];
+        juce::Rectangle<int> swatches[Colour::trackPaletteSize];
         juce::Rectangle<int> eqBand[3];
         juce::Rectangle<int> moveUp, moveDown, duplicate, deleteTrack;
         std::vector<Slider> sliders;
@@ -314,6 +317,56 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ModulationsPanel)
 };
 
+class ProjectDataPanel final : public juce::Component
+{
+public:
+    explicit ProjectDataPanel(Project& project, MusicBrainzClient::Fetcher fetcher = {});
+    ~ProjectDataPanel() override;
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void mouseDown(const juce::MouseEvent& event) override;
+    void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
+    bool keyPressed(const juce::KeyPress& key) override;
+
+    void syncFromProject();
+    void refresh();
+    void showDemoMatchesForSnapshot();
+
+    std::function<void()> onBeforeEdit;
+    std::function<void()> onChanged;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ProjectDataPanel)
+};
+
+class ScriptsPanel final : public juce::Component
+{
+public:
+    ScriptsPanel(Project& project, ReaScriptEngine& engine);
+    ~ScriptsPanel() override;
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& event) override;
+    void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
+    void mouseMove(const juce::MouseEvent& event) override;
+
+    void refresh() { repaint(); }
+    void showAddonsForSnapshot();
+
+    std::function<void()> onBeforeRun;
+    std::function<void()> onAfterRun;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ScriptsPanel)
+};
+
 class MixerPanel final : public juce::Component
 {
 public:
@@ -355,6 +408,7 @@ private:
     juce::Rectangle<int> addTrackBounds() const;
     int trackAtPoint(int x, int y) const;
     int buttonAtPoint(int trackIndex, int x, int y) const;
+    juce::Rectangle<int> insertTagBounds(int trackIndex, int tagIndex) const;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MixerPanel)
 };
@@ -417,7 +471,7 @@ public:
     bool writeMixToWav(const juce::File& file, juce::String& error);
 
 private:
-    enum class EditorTab { mixer, pianoRoll, automation, settings, modulations };
+    enum class EditorTab { mixer, pianoRoll, automation, settings, modulations, scripts, projectData };
 
     void timerCallback() override;
     void openPreferences();
@@ -435,6 +489,7 @@ private:
     void renameTrack(int trackIndex);
     void resetSession();
     void showShortcuts();
+    void refreshAfterScript();
     void toggleRecording();
     void handleRecordingResult();
     void pushUndo();
@@ -445,14 +500,24 @@ private:
     void selectClip(int trackIndex, int clipIndex);
     void setTab(EditorTab newTab);
     void showPluginMenu(int trackIndex);
-    void loadPlugin(int trackIndex, const juce::PluginDescription& description);
-    void openPluginEditor(int trackIndex);
+    void loadPlugin(int trackIndex, const juce::PluginDescription& description, bool forInstrument,
+                    bool useAra = false);
+    void removePlugin(int trackIndex, bool forInstrument);
+    void openPluginEditor(int trackIndex, bool forInstrument);
+    void closePluginEditor(int trackIndex, bool forInstrument);
+    void closeAllPluginEditors();
+    void loadMissingPlugins();
+    static int pluginWindowKey(int trackIndex, bool forInstrument)
+    {
+        return trackIndex * 2 + (forInstrument ? 0 : 1);
+    }
     void updateStatus();
     juce::String clockText() const;
 
     Project project;
     AudioEngine engine { project };
     PluginHost pluginHost;
+    ReaScriptEngine reaScripts { project };
     LookAndFeel lookAndFeel;
 
     TransportBar transport { project, engine };
@@ -463,6 +528,8 @@ private:
     AutomationPanel automation { project };
     SettingsPanel settingsPanel { project, engine };
     ModulationsPanel modulations { project };
+    ProjectDataPanel projectData { project };
+    ScriptsPanel scripts { project, reaScripts };
 
     EditorTab tab = EditorTab::mixer;
     std::vector<juce::String> undoStack;

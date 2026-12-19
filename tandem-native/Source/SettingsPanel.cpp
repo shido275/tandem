@@ -142,14 +142,14 @@ float sansW(const juce::String& text, float size)
 }
 
 const char* const accentLabels[4] = { "Mint", "Sky", "Amber", "Violet" };
-const juce::Colour accentColours[4] = { juce::Colour(0xff68ddc5), juce::Colour(0xff86a8ff),
-                                        juce::Colour(0xfff0b35f), juce::Colour(0xffc49bff) };
+const juce::Colour accentColours[4] = { Colour::accent, Colour::selection,
+                                        Colour::amber, Colour::trackViolet };
 const char* const colorLabels[8] = { "Sky", "Mint", "Amber", "Violet",
                                      "Rose", "Lime", "Cyan", "Slate" };
 const juce::Colour colorValues[8] = {
-    juce::Colour(0xff7ea2ff), juce::Colour(0xff68ddc5), juce::Colour(0xfff0b35f),
-    juce::Colour(0xffc49bff), juce::Colour(0xfff0718c), juce::Colour(0xff8fd16a),
-    juce::Colour(0xff5fc7e8), juce::Colour(0xffb9c2cc)
+    Colour::trackBlue, Colour::trackTeal, Colour::trackOrange,
+    Colour::trackViolet, Colour::trackRose, Colour::trackLime,
+    Colour::trackCyan, Colour::trackSlate
 };
 const char* const presetOptionLabels[5] = { "Drum Machine", "Sub Bass", "Night Keys",
                                             "Glass Lead", "Air Pad" };
@@ -591,11 +591,15 @@ struct SettingsPanel::Impl
 
             case Page::fileVst:
                 section("Plug-ins");
-                info("VST HOST", "VST3, AU and LADSPA");
+                info("PLUG-IN HOST", "VST3" + dot() + "CLAP" + dot() + "AU" + dot() + "ARA");
                 info("BUILT-IN INSTRUMENTS", "Drums" + dot() + "Bass" + dot() + "Keys" + dot() + "Lead"
                                               + dot() + "Pad");
                 info("BUILT-IN EFFECTS", "Volume" + dot() + "pan" + dot() + "click");
-                note("Scan and load plug-ins from the FX button on a mixer strip.");
+                note("Host instruments and insert effects from the INS and FX tags on a mixer "
+                     "strip. Audio Units are available on macOS. ARA works with ARA-capable VST3 "
+                     "and AU plug-ins: choose the (ARA) entry. AAX plug-ins cannot be loaded; the "
+                     "AAX menu offers the installed VST3, AU or CLAP version instead. DirectX "
+                     "plug-ins are not supported.");
                 break;
 
             case Page::fileInit:
@@ -1309,25 +1313,25 @@ struct SettingsPanel::Impl
         const int width = owner.getWidth();
         const auto accent = Colour::accent;
 
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff171d24), 0.0f, 0.0f,
-                                               juce::Colour(0xff10151a), 0.0f,
+        g.setGradientFill(juce::ColourGradient(Colour::panelRaised, 0.0f, 0.0f,
+                                               Colour::panel, 0.0f,
                                                static_cast<float>(headerHeight), false));
         g.fillRect(0, 0, width, headerHeight);
-        g.setColour(juce::Colour(0xff242c35));
+        g.setColour(Colour::lineSoft);
         g.fillRect(0, headerHeight - 1, width, 1);
 
         const juce::Rectangle<float> mark(13.0f, 10.0f, 27.0f, 27.0f);
-        g.setColour(ui::mix(juce::Colour(0xff12181e), accent, 0.07f));
+        g.setColour(ui::mix(Colour::control, accent, 0.07f));
         g.fillRoundedRectangle(mark, 6.0f);
-        g.setColour(ui::mix(juce::Colour(0xff2b333d), accent, 0.26f));
+        g.setColour(ui::mix(Colour::line, accent, 0.26f));
         g.drawRoundedRectangle(mark, 6.0f, 1.0f);
         ui::drawIcon(g, Icon::settings, mark.reduced(7.0f), accent, 1.2f);
 
-        g.setColour(juce::Colour(0xff5b6672));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(7.5f));
         g.drawText(juce::String("TANDEM") + dot() + "EDIT", 49, 10, 200, 9, juce::Justification::centredLeft,
                    false);
-        g.setColour(juce::Colour(0xffeef3f7));
+        g.setColour(Colour::text);
         g.setFont(ui::sans(13.0f, true));
         g.drawText("Preferences", 49, 21, 220, 17, juce::Justification::centredLeft, false);
 
@@ -1336,30 +1340,30 @@ struct SettingsPanel::Impl
         const int saveWidth = static_cast<int>(std::ceil(monoW(saveText, 7.5f) + 0.5f)) + 14;
         const juce::Rectangle<float> saveBadge(static_cast<float>(width - 13 - saveWidth), 15.0f,
                                               static_cast<float>(saveWidth), 18.0f);
-        g.setColour(dirty ? juce::Colour(0xffc99a59).withAlpha(0.25f)
-                          : ui::mix(juce::Colour(0xff2c353f), accent, 0.24f));
+        g.setColour(dirty ? Colour::amber.withAlpha(0.25f)
+                          : ui::mix(Colour::line, accent, 0.24f));
         g.drawRoundedRectangle(saveBadge, 3.0f, 1.0f);
-        g.setColour(dirty ? juce::Colour(0xffc99a59) : accent);
+        g.setColour(dirty ? Colour::amber : accent);
         g.setFont(ui::mono(7.5f));
         g.drawText(saveText, saveBadge, juce::Justification::centred, false);
 
         const auto mode = modeRects();
         const juce::Rectangle<int> container(mode.first.getX() - 3, mode.first.getY() - 3,
                                              (mode.second.getRight() - mode.first.getX()) + 5, 26);
-        g.setColour(juce::Colour(0xff0b1015));
+        g.setColour(Colour::well);
         g.fillRoundedRectangle(container.toFloat(), 4.0f);
-        g.setColour(juce::Colour(0xff2a333d));
+        g.setColour(Colour::line);
         g.drawRoundedRectangle(container.toFloat(), 4.0f, 1.0f);
 
         auto paintMode = [&](juce::Rectangle<int> rect, const juce::String& label, bool active)
         {
             if (active)
             {
-                g.setColour(ui::mix(juce::Colour(0xff161c22), accent, 0.14f));
+                g.setColour(ui::mix(Colour::panelRaised, accent, 0.14f));
                 g.fillRoundedRectangle(rect.toFloat(), 3.0f);
             }
 
-            g.setColour(active ? accent : juce::Colour(0xff69747f));
+            g.setColour(active ? accent : Colour::dim);
             g.setFont(ui::mono(8.0f));
             g.drawText(label, rect, juce::Justification::centred, false);
         };
@@ -1375,7 +1379,7 @@ struct SettingsPanel::Impl
         const int height = bodyBottom() - top;
         const auto accent = Colour::accent;
 
-        g.setColour(juce::Colour(0xff090d11));
+        g.setColour(Colour::backdrop);
         g.fillRect(0, top, width, height);
 
         const auto tree = layoutTree();
@@ -1400,8 +1404,8 @@ struct SettingsPanel::Impl
 
             ui::drawIcon(g, Icon::chevronDown,
                          juce::Rectangle<float>(11.0f, static_cast<float>(y + 4), 10.0f, 10.0f),
-                         juce::Colour(0xff4f5a65), 1.1f);
-            g.setColour(juce::Colour(0xff8e9aa6));
+                         Colour::dim, 1.1f);
+            g.setColour(Colour::muted);
             g.setFont(ui::mono(8.0f));
             g.drawText(juce::String(group.label).toUpperCase(), 24, y + 4, width - 32, 10,
                        juce::Justification::centredLeft, false);
@@ -1418,20 +1422,20 @@ struct SettingsPanel::Impl
 
                 if (active)
                 {
-                    g.setColour(ui::mix(juce::Colour(0xff131a20), accent, 0.10f));
+                    g.setColour(ui::mix(Colour::control, accent, 0.10f));
                     g.fillRoundedRectangle(link, 3.0f);
                     g.setColour(accent);
                     g.fillRect(5.0f, static_cast<float>(y), 2.0f, 22.0f);
                 }
 
-                g.setColour(active ? juce::Colour(0xfff1f6f9) : juce::Colour(0xff8c98a4));
+                g.setColour(active ? Colour::text : Colour::muted);
                 g.setFont(ui::sans(10.5f));
                 g.drawText(def.label, 22, y, width - 30 - (def.advanced ? 26 : 0), 22,
                            juce::Justification::centredLeft, true);
 
                 if (def.advanced)
                 {
-                    g.setColour(active ? accent : juce::Colour(0xff4d5863));
+                    g.setColour(active ? accent : Colour::faint);
                     g.setFont(ui::mono(6.5f));
                     g.drawText("ADV", width - 34, y, 24, 22, juce::Justification::centredRight,
                                false);
@@ -1445,7 +1449,7 @@ struct SettingsPanel::Impl
 
         g.restoreState();
 
-        g.setColour(juce::Colour(0xff222a32));
+        g.setColour(Colour::panelHigh);
         g.fillRect(width - 1, top, 1, height);
 
         if (maxScroll > 0.5f)
@@ -1453,7 +1457,7 @@ struct SettingsPanel::Impl
             const float total = static_cast<float>(tree.totalHeight);
             const float thumbHeight = juce::jmax(28.0f, height * (height / total));
             const float thumbY = top + (treeScroll / maxScroll) * (height - thumbHeight);
-            g.setColour(juce::Colour(0xff2c353f));
+            g.setColour(Colour::line);
             g.fillRoundedRectangle(static_cast<float>(width - 6), thumbY, 4.0f, thumbHeight, 2.0f);
         }
     }
@@ -1466,11 +1470,11 @@ struct SettingsPanel::Impl
         const int height = bodyBottom() - top;
         const auto accent = Colour::accent;
 
-        g.setColour(juce::Colour(0xff0d1116));
+        g.setColour(Colour::panel);
         g.fillRect(x, top, width - x, height);
-        g.setGradientFill(juce::ColourGradient(ui::mix(juce::Colour(0xff0d1116), accent, 0.05f),
+        g.setGradientFill(juce::ColourGradient(ui::mix(Colour::panel, accent, 0.05f),
                                                static_cast<float>(width), static_cast<float>(top),
-                                               juce::Colour(0xff0d1116),
+                                               Colour::panel,
                                                static_cast<float>(width) - 320.0f,
                                                static_cast<float>(top) + 220.0f, false));
         g.fillRect(x, top, width - x, juce::jmin(240, height));
@@ -1484,28 +1488,28 @@ struct SettingsPanel::Impl
         const auto& def = defFor(page);
         const auto accent = Colour::accent;
 
-        g.setColour(juce::Colour(0xff5f6a76));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(7.5f));
         const juce::String crumb = (groupLabelFor(page) + dot() + def.label).toUpperCase();
         g.drawText(crumb, x + 16, top + 10, width - 160, 10, juce::Justification::centredLeft,
                    true);
 
-        g.setColour(juce::Colour(0xffeef3f7));
+        g.setColour(Colour::text);
         g.setFont(ui::sans(15.0f, true));
         g.drawText(def.label, x + 16, top + 22, width - 160, 19, juce::Justification::centredLeft,
                    true);
 
-        g.setColour(juce::Colour(0xff6d7884));
+        g.setColour(Colour::muted);
         g.setFont(ui::sans(10.0f));
         g.drawText(def.summary, x + 16, top + 44, juce::jmin(560, width - 160), 14,
                    juce::Justification::centredLeft, true);
 
-        g.setColour(juce::Colour(0xff55606c));
+        g.setColour(Colour::dim);
         g.setFont(ui::mono(7.5f));
         g.drawText(advanced ? "ADVANCED VIEW" : "BASIC VIEW", x + width - 160, top + 12, 144, 10,
                    juce::Justification::centredRight, false);
 
-        g.setColour(juce::Colour(0xff232b34));
+        g.setColour(Colour::lineSoft);
         g.fillRect(x, top + pageHeadHeight - 1, width, 1);
         juce::ignoreUnused(accent);
     }
@@ -1515,14 +1519,14 @@ struct SettingsPanel::Impl
     {
         const auto accent = Colour::accent;
         const float alpha = disabled ? 0.4f : 1.0f;
-        const auto border = primary ? ui::mix(juce::Colour(0x00000000), accent, 0.45f)
-                            : danger ? juce::Colour(0xfff16a7c).withAlpha(0.3f)
-                                     : juce::Colour(0xff303a45);
-        const auto fill = primary ? ui::mix(juce::Colour(0xff111920), accent, 0.16f)
-                                  : juce::Colour(0xff12181e);
+        const auto border = primary ? accent.withAlpha(0.45f)
+                            : danger ? Colour::danger.withAlpha(0.3f)
+                                     : Colour::line;
+        const auto fill = primary ? ui::mix(Colour::control, accent, 0.16f)
+                                  : Colour::control;
         const auto textColour = primary ? accent
-                               : danger ? juce::Colour(0xffd48993)
-                                        : juce::Colour(0xffa8b4bf);
+                               : danger ? Colour::danger
+                                        : Colour::textSoft;
         g.setColour(fill.withMultipliedAlpha(alpha));
         g.fillRoundedRectangle(rect.toFloat(), 3.0f);
         g.setColour(border.withMultipliedAlpha(alpha));
@@ -1550,17 +1554,17 @@ struct SettingsPanel::Impl
         const auto& row = pr.row;
         const int y = pr.y;
         const auto accent = Colour::accent;
-        const auto borderColour = juce::Colour(0xff232b34);
+        const auto borderColour = Colour::lineSoft;
 
         auto drawLabelAndHint = [&]()
         {
-            g.setColour(juce::Colour(0xffc3cdd6));
+            g.setColour(Colour::textSoft);
             g.setFont(ui::mono(9.0f));
             g.drawText(row.label, 0, y + 7, width, 11, juce::Justification::centredLeft, true);
 
             if (row.hint.isNotEmpty())
             {
-                g.setColour(juce::Colour(0xff6b7682));
+                g.setColour(Colour::dim);
                 g.setFont(ui::sans(9.5f));
                 g.drawText(row.hint, 0, y + 21, width, 13, juce::Justification::centredLeft, true);
             }
@@ -1569,7 +1573,7 @@ struct SettingsPanel::Impl
         switch (row.type)
         {
             case RowType::section:
-                g.setColour(juce::Colour(0xff8b97a3));
+                g.setColour(Colour::muted);
                 g.setFont(ui::mono(8.0f));
                 g.drawText(row.label.toUpperCase(), 0, y, width, 10,
                            juce::Justification::centredLeft, false);
@@ -1578,11 +1582,11 @@ struct SettingsPanel::Impl
                 break;
 
             case RowType::info:
-                g.setColour(juce::Colour(0xffc3cdd6));
+                g.setColour(Colour::textSoft);
                 g.setFont(ui::mono(9.0f));
                 g.drawText(row.label, 0, y + 7, width / 2, 11, juce::Justification::centredLeft,
                            true);
-                g.setColour(juce::Colour(0xff9fabb6));
+                g.setColour(Colour::textSoft);
                 g.setFont(ui::mono(9.5f));
                 g.drawText(row.value, width / 2, y + 7, width / 2, 11,
                            juce::Justification::centredRight, true);
@@ -1590,13 +1594,13 @@ struct SettingsPanel::Impl
 
             case RowType::toggle:
                 drawLabelAndHint();
-                g.setColour(row.flag ? ui::mix(juce::Colour(0xff10151a), accent, 0.13f)
-                                     : juce::Colour(0xff10151a));
+                g.setColour(row.flag ? ui::mix(Colour::panel, accent, 0.13f)
+                                     : Colour::panel);
                 g.fillRoundedRectangle(pr.control.toFloat(), 9.0f);
-                g.setColour(row.flag ? ui::mix(juce::Colour(0xff333d47), accent, 0.38f)
-                                     : juce::Colour(0xff333d47));
+                g.setColour(row.flag ? ui::mix(Colour::line, accent, 0.38f)
+                                     : Colour::line);
                 g.drawRoundedRectangle(pr.control.toFloat(), 9.0f, 1.0f);
-                g.setColour(row.flag ? accent : juce::Colour(0xff65717d));
+                g.setColour(row.flag ? accent : Colour::dim);
                 g.fillEllipse(static_cast<float>(row.flag ? pr.control.getRight() - 14
                                                           : pr.control.getX() + 2),
                               static_cast<float>(pr.control.getY() + 2), 12.0f, 12.0f);
@@ -1604,9 +1608,9 @@ struct SettingsPanel::Impl
 
             case RowType::segment:
                 drawLabelAndHint();
-                g.setColour(juce::Colour(0xff0a0f13));
+                g.setColour(Colour::well);
                 g.fillRoundedRectangle(pr.control.toFloat(), 4.0f);
-                g.setColour(juce::Colour(0xff2b343e));
+                g.setColour(Colour::line);
                 g.drawRoundedRectangle(pr.control.toFloat(), 4.0f, 1.0f);
 
                 for (size_t index = 0; index < pr.options.size(); ++index)
@@ -1615,11 +1619,11 @@ struct SettingsPanel::Impl
 
                     if (active)
                     {
-                        g.setColour(ui::mix(juce::Colour(0xff161b21), accent, 0.13f));
+                        g.setColour(ui::mix(Colour::control, accent, 0.13f));
                         g.fillRoundedRectangle(pr.options[index].toFloat(), 2.0f);
                     }
 
-                    g.setColour(active ? accent : juce::Colour(0xff6f7a86));
+                    g.setColour(active ? accent : Colour::muted);
                     g.setFont(ui::mono(8.0f));
                     g.drawText(row.options[index], pr.options[index],
                                juce::Justification::centred, false);
@@ -1628,11 +1632,11 @@ struct SettingsPanel::Impl
 
             case RowType::select:
                 drawLabelAndHint();
-                g.setColour(juce::Colour(0xff0a0f13));
+                g.setColour(Colour::well);
                 g.fillRoundedRectangle(pr.control.toFloat(), 3.0f);
-                g.setColour(juce::Colour(0xff2b343e));
+                g.setColour(Colour::line);
                 g.drawRoundedRectangle(pr.control.toFloat(), 3.0f, 1.0f);
-                g.setColour(juce::Colour(0xffbfc9d2));
+                g.setColour(Colour::textSoft);
                 g.setFont(ui::sans(10.0f));
                 g.drawText(row.active >= 0 && row.active < static_cast<int>(row.options.size())
                                ? row.options[static_cast<size_t>(row.active)]
@@ -1643,7 +1647,7 @@ struct SettingsPanel::Impl
                              juce::Rectangle<float>(
                                  static_cast<float>(pr.control.getRight() - 17),
                                  static_cast<float>(pr.control.getY() + 8), 9.0f, 9.0f),
-                             juce::Colour(0xff5f6b77), 1.0f);
+                             Colour::dim, 1.0f);
                 break;
 
             case RowType::slider:
@@ -1651,7 +1655,7 @@ struct SettingsPanel::Impl
                 drawLabelAndHint();
                 const float alpha = row.disabled ? 0.4f : 1.0f;
                 const float cy = static_cast<float>(pr.control.getCentreY());
-                g.setColour(juce::Colour(0xff35404b).withMultipliedAlpha(alpha));
+                g.setColour(Colour::line.withMultipliedAlpha(alpha));
                 g.fillRoundedRectangle(static_cast<float>(pr.control.getX()), cy - 1.5f,
                                        static_cast<float>(pr.control.getWidth()), 3.0f, 2.0f);
                 const float normalized = row.maxValue > row.minValue
@@ -1663,7 +1667,7 @@ struct SettingsPanel::Impl
                                      + static_cast<float>(pr.control.getWidth()) * normalized;
                 g.setColour(accent.withMultipliedAlpha(alpha));
                 g.fillEllipse(thumbX - 5.0f, cy - 5.0f, 10.0f, 10.0f);
-                g.setColour(juce::Colour(0xff9aa6b1).withMultipliedAlpha(alpha));
+                g.setColour(Colour::textSoft.withMultipliedAlpha(alpha));
                 g.setFont(ui::mono(9.0f));
                 g.drawText(row.value, width - 48, static_cast<int>(cy) - 7, 48, 14,
                            juce::Justification::centredRight, false);
@@ -1682,10 +1686,10 @@ struct SettingsPanel::Impl
                                                             : colorValues[index];
                     const bool active = index == row.active;
 
-                    g.setColour(ui::mix(juce::Colour(0xff0e1318), colour, active ? 0.06f : 0.0f));
+                    g.setColour(ui::mix(Colour::panel, colour, active ? 0.06f : 0.0f));
                     g.fillRoundedRectangle(rect.toFloat(), 4.0f);
-                    g.setColour(active ? ui::mix(juce::Colour(0xff29323b), colour, 0.55f)
-                                       : juce::Colour(0xff29323b));
+                    g.setColour(active ? ui::mix(Colour::line, colour, 0.55f)
+                                       : Colour::line);
                     g.drawRoundedRectangle(rect.toFloat(), 4.0f, 1.0f);
 
                     const float cx = static_cast<float>(rect.getCentreX());
@@ -1694,7 +1698,7 @@ struct SettingsPanel::Impl
                     g.setColour(colour);
                     g.fillEllipse(cx - 8.0f, static_cast<float>(rect.getY() + 7), 16.0f, 16.0f);
 
-                    g.setColour(active ? juce::Colour(0xffd3dce4) : juce::Colour(0xff6c7783));
+                    g.setColour(active ? Colour::text : Colour::dim);
                     g.setFont(ui::mono(8.0f));
                     g.drawText(row.swatchKind == 0 ? accentLabels[index] : colorLabels[index],
                                rect.getX(), rect.getY() + 28, rect.getWidth(), 11,
@@ -1704,7 +1708,7 @@ struct SettingsPanel::Impl
             }
 
             case RowType::note:
-                g.setColour(juce::Colour(0xff65707c));
+                g.setColour(Colour::dim);
                 g.setFont(ui::sans(9.5f));
                 g.drawText(row.text, 0, y, width, 14, juce::Justification::centredLeft, true);
                 break;
@@ -1768,7 +1772,7 @@ struct SettingsPanel::Impl
             const float total = static_cast<float>(9 + bodyContentHeight() + 16);
             const float thumbHeight = juce::jmax(28.0f, viewHeight * (viewHeight / total));
             const float thumbY = top + (pageScroll / maxScroll) * (viewHeight - thumbHeight);
-            g.setColour(juce::Colour(0xff2c353f));
+            g.setColour(Colour::line);
             g.fillRoundedRectangle(static_cast<float>(width - 6), thumbY, 4.0f, thumbHeight,
                                    2.0f);
         }
@@ -1778,9 +1782,9 @@ struct SettingsPanel::Impl
     {
         const int width = owner.getWidth();
         const int top = bodyBottom();
-        g.setColour(juce::Colour(0xff0b0f13));
+        g.setColour(Colour::well);
         g.fillRect(0, top, width, footerHeight);
-        g.setColour(juce::Colour(0xff262e37));
+        g.setColour(Colour::lineSoft);
         g.fillRect(0, top, width, 1);
 
         for (const auto& item : footerButtons())
@@ -1790,7 +1794,7 @@ struct SettingsPanel::Impl
 
     void paint(juce::Graphics& g)
     {
-        g.fillAll(juce::Colour(0xff0a0e12));
+        g.fillAll(Colour::well);
         paintHeader(g);
         paintTree(g);
         paintBody(g);
